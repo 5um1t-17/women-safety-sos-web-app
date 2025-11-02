@@ -1,0 +1,349 @@
+"use client";
+
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Card } from "@/components/ui/card";
+import { Shield, Mail, Lock, User, Phone, ArrowRight, UserPlus } from "lucide-react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+
+export default function SignupPage() {
+  const router = useRouter();
+  const [step, setStep] = useState(1);
+  const [isLoading, setIsLoading] = useState(false);
+  const [formData, setFormData] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+    emergencyContacts: [
+      { contactName: "", contactPhone: "", email: "", relationship: "" },
+      { contactName: "", contactPhone: "", email: "", relationship: "" },
+      { contactName: "", contactPhone: "", email: "", relationship: "" },
+    ],
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (step === 1) {
+      // Validate first step
+      if (formData.password !== formData.confirmPassword) {
+        toast.error("Passwords don't match!");
+        return;
+      }
+      if (formData.password.length < 8) {
+        toast.error("Password must be at least 8 characters long");
+        return;
+      }
+      setStep(2);
+    } else {
+      // Validate emergency contacts
+      const validContacts = formData.emergencyContacts.filter(
+        contact => contact.contactName.trim() !== "" && contact.contactPhone.trim() !== ""
+      );
+
+      if (validContacts.length < 2) {
+        toast.error("Please add at least 2 emergency contacts");
+        return;
+      }
+
+      // Validate email format for contacts with emails
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      for (const contact of validContacts) {
+        if (contact.email && !emailRegex.test(contact.email)) {
+          toast.error(`Invalid email for ${contact.contactName}`);
+          return;
+        }
+      }
+
+      // Submit form
+      setIsLoading(true);
+      
+      try {
+        const response = await fetch("/api/auth/signup", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            fullName: formData.fullName,
+            email: formData.email,
+            phone: formData.phone,
+            password: formData.password,
+            emergencyContacts: validContacts,
+          }),
+        });
+
+        const data = await response.json();
+
+        if (response.ok) {
+          toast.success("Account created successfully! Please login.");
+          router.push("/login");
+        } else {
+          toast.error(data.error || "Registration failed. Please try again.");
+        }
+      } catch (error) {
+        console.error("Signup error:", error);
+        toast.error("Network error. Please check your connection.");
+      } finally {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const updateEmergencyContact = (index: number, field: "contactName" | "contactPhone" | "email" | "relationship", value: string) => {
+    const newContacts = [...formData.emergencyContacts];
+    newContacts[index][field] = value;
+    setFormData({ ...formData, emergencyContacts: newContacts });
+  };
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex items-center justify-center p-4 py-12">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.6 }}
+        className="w-full max-w-2xl"
+      >
+        <Link href="/" className="flex items-center justify-center space-x-2 mb-8">
+          <Shield className="w-10 h-10 text-purple-600" />
+          <span className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+            SafeHer
+          </span>
+        </Link>
+
+        <Card className="p-8 shadow-2xl border-2 border-purple-100">
+          <div className="text-center mb-8">
+            <h1 className="text-3xl font-bold text-gray-900 mb-2">Create Your Account</h1>
+            <p className="text-gray-600">
+              {step === 1 ? "Let's get started with your basic information" : "Add emergency contacts for SMS and email alerts"}
+            </p>
+          </div>
+
+          {/* Progress Indicator */}
+          <div className="flex items-center justify-center mb-8">
+            <div className="flex items-center">
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${step >= 1 ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-500'}`}>
+                1
+              </div>
+              <div className={`w-20 h-1 ${step >= 2 ? 'bg-purple-600' : 'bg-gray-200'}`} />
+              <div className={`w-10 h-10 rounded-full flex items-center justify-center ${step >= 2 ? 'bg-purple-600 text-white' : 'bg-gray-200 text-gray-500'}`}>
+                2
+              </div>
+            </div>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-6">
+            {step === 1 ? (
+              <>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="fullName" className="text-gray-700">Full Name</Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                      <Input
+                        id="fullName"
+                        type="text"
+                        placeholder="Your full name"
+                        value={formData.fullName}
+                        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="phone" className="text-gray-700">Phone Number</Label>
+                    <div className="relative">
+                      <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                      <Input
+                        id="phone"
+                        type="tel"
+                        placeholder="+91 98765 43210"
+                        value={formData.phone}
+                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-gray-700">Email Address</Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="your@email.com"
+                      value={formData.email}
+                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                      className="pl-10 h-12 border-2 focus:border-purple-500"
+                      required
+                    />
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="password" className="text-gray-700">Password</Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                      <Input
+                        id="password"
+                        type="password"
+                        placeholder="••••••••"
+                        value={formData.password}
+                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
+                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="confirmPassword" className="text-gray-700">Confirm Password</Label>
+                    <div className="relative">
+                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 w-5 h-5 text-gray-400" />
+                      <Input
+                        id="confirmPassword"
+                        type="password"
+                        placeholder="••••••••"
+                        value={formData.confirmPassword}
+                        onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
+                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        required
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  className="w-full h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold"
+                >
+                  Continue to Emergency Contacts
+                  <ArrowRight className="ml-2 w-5 h-5" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <div className="space-y-6">
+                  <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
+                    <p className="text-sm text-purple-900">
+                      <strong>Important:</strong> Add at least 2 emergency contacts who will receive SMS and email alerts with photos when you trigger SOS.
+                    </p>
+                  </div>
+
+                  {formData.emergencyContacts.map((contact, index) => (
+                    <div key={index} className="p-4 border-2 border-gray-200 rounded-lg space-y-4">
+                      <h3 className="font-semibold text-gray-900">Emergency Contact {index + 1}</h3>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor={`contact-name-${index}`}>Name *</Label>
+                          <Input
+                            id={`contact-name-${index}`}
+                            type="text"
+                            placeholder="Contact name"
+                            value={contact.contactName}
+                            onChange={(e) => updateEmergencyContact(index, "contactName", e.target.value)}
+                            className="h-10 border-2 focus:border-purple-500"
+                            required={index < 2}
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor={`contact-phone-${index}`}>Phone Number *</Label>
+                          <Input
+                            id={`contact-phone-${index}`}
+                            type="tel"
+                            placeholder="+91 98765 43210"
+                            value={contact.contactPhone}
+                            onChange={(e) => updateEmergencyContact(index, "contactPhone", e.target.value)}
+                            className="h-10 border-2 focus:border-purple-500"
+                            required={index < 2}
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`contact-email-${index}`}>Email Address *</Label>
+                        <Input
+                          id={`contact-email-${index}`}
+                          type="email"
+                          placeholder="contact@example.com"
+                          value={contact.email}
+                          onChange={(e) => updateEmergencyContact(index, "email", e.target.value)}
+                          className="h-10 border-2 focus:border-purple-500"
+                          required={index < 2}
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor={`contact-relationship-${index}`}>Relationship *</Label>
+                        <Input
+                          id={`contact-relationship-${index}`}
+                          type="text"
+                          placeholder="Mother, Friend, etc."
+                          value={contact.relationship}
+                          onChange={(e) => updateEmergencyContact(index, "relationship", e.target.value)}
+                          className="h-10 border-2 focus:border-purple-500"
+                          required={index < 2}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex gap-4">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setStep(1)}
+                    className="flex-1 h-12 border-2 border-purple-600 text-purple-600"
+                  >
+                    Back
+                  </Button>
+                  <Button
+                    type="submit"
+                    disabled={isLoading}
+                    className="flex-1 h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700 text-white font-semibold"
+                  >
+                    {isLoading ? (
+                      "Creating Account..."
+                    ) : (
+                      <>
+                        <UserPlus className="mr-2 w-5 h-5" />
+                        Create Account
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </>
+            )}
+          </form>
+
+          <div className="mt-6 text-center">
+            <p className="text-gray-600">
+              Already have an account?{" "}
+              <Link href="/login" className="text-purple-600 hover:text-purple-700 font-semibold">
+                Sign in
+              </Link>
+            </p>
+          </div>
+        </Card>
+
+        <div className="mt-6 text-center">
+          <Link href="/" className="text-gray-600 hover:text-purple-600 transition-colors">
+            ← Back to Home
+          </Link>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
