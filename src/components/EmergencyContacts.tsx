@@ -29,6 +29,10 @@ interface EmergencyContactsProps {
   userId: number | undefined;
 }
 
+// Regex patterns
+const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const phoneRegex = /^(\+91[\-\s]?)?[6-9]\d{9}$/;
+
 export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
   const [contacts, setContacts] = useState<Contact[]>([]);
   const [loading, setLoading] = useState(true);
@@ -41,6 +45,10 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
     contactPhone: "",
     email: "",
     relationship: "",
+  });
+  const [errors, setErrors] = useState({
+    contactPhone: "",
+    email: "",
   });
 
   useEffect(() => {
@@ -64,13 +72,35 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
     }
   };
 
+  const validateField = (field: string, value: string) => {
+    let error = "";
+    
+    if (field === "email" && !emailRegex.test(value)) {
+      error = "Please enter a valid email address";
+    } else if (field === "contactPhone" && !phoneRegex.test(value)) {
+      error = "Please enter a valid Indian phone number (10 digits starting with 6-9)";
+    }
+    
+    setErrors(prev => ({ ...prev, [field]: error }));
+    return error === "";
+  };
+
+  const handleInputChange = (field: string, value: string) => {
+    setNewContact({ ...newContact, [field]: value });
+    if (errors[field as keyof typeof errors]) {
+      validateField(field, value);
+    }
+  };
+
   const addContact = async () => {
     if (!userId) return;
 
     // Validate email
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(newContact.email)) {
-      toast.error("Please enter a valid email address");
+    const isEmailValid = validateField("email", newContact.email);
+    const isPhoneValid = validateField("contactPhone", newContact.contactPhone);
+
+    if (!isEmailValid || !isPhoneValid) {
+      toast.error("Please fix validation errors before submitting");
       return;
     }
 
@@ -87,13 +117,15 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
         }),
       });
 
+      const data = await response.json();
+
       if (response.ok) {
         setNewContact({ contactName: "", contactPhone: "", email: "", relationship: "" });
+        setErrors({ contactPhone: "", email: "" });
         setShowAddDialog(false);
         fetchContacts();
         toast.success("Emergency contact added successfully");
       } else {
-        const data = await response.json();
         toast.error(data.error || "Failed to add contact");
       }
     } catch (error) {
@@ -162,9 +194,7 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
                 <Input
                   id="name"
                   value={newContact.contactName}
-                  onChange={(e) =>
-                    setNewContact({ ...newContact, contactName: e.target.value })
-                  }
+                  onChange={(e) => handleInputChange("contactName", e.target.value)}
                   placeholder="Contact name"
                 />
               </div>
@@ -173,11 +203,12 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
                 <Input
                   id="phone"
                   value={newContact.contactPhone}
-                  onChange={(e) =>
-                    setNewContact({ ...newContact, contactPhone: e.target.value })
-                  }
+                  onChange={(e) => handleInputChange("contactPhone", e.target.value)}
+                  onBlur={(e) => validateField("contactPhone", e.target.value)}
                   placeholder="+91 98765 43210"
+                  className={errors.contactPhone ? 'border-red-500' : ''}
                 />
+                {errors.contactPhone && <p className="text-red-500 text-xs mt-1">{errors.contactPhone}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email">Email Address</Label>
@@ -185,20 +216,19 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
                   id="email"
                   type="email"
                   value={newContact.email}
-                  onChange={(e) =>
-                    setNewContact({ ...newContact, email: e.target.value })
-                  }
+                  onChange={(e) => handleInputChange("email", e.target.value)}
+                  onBlur={(e) => validateField("email", e.target.value)}
                   placeholder="contact@example.com"
+                  className={errors.email ? 'border-red-500' : ''}
                 />
+                {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="relationship">Relationship</Label>
                 <Input
                   id="relationship"
                   value={newContact.relationship}
-                  onChange={(e) =>
-                    setNewContact({ ...newContact, relationship: e.target.value })
-                  }
+                  onChange={(e) => handleInputChange("relationship", e.target.value)}
                   placeholder="Mother, Friend, etc."
                 />
               </div>

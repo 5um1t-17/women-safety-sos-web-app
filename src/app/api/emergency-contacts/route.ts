@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { emergencyContacts } from '@/db/schema';
-import { eq } from 'drizzle-orm';
+import { eq, and, or } from 'drizzle-orm';
 
 export async function GET(request: NextRequest) {
   try {
@@ -68,6 +68,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // Validate phone number format (Indian phone numbers)
+    const phoneRegex = /^(\+91[\-\s]?)?[6-9]\d{9}$/;
+    if (!phoneRegex.test(contactPhone.trim())) {
+      return NextResponse.json(
+        { 
+          error: 'Invalid phone number format. Please enter a valid Indian phone number',
+          code: 'INVALID_PHONE_FORMAT'
+        },
+        { status: 400 }
+      );
+    }
+
     if (!email || typeof email !== 'string' || email.trim() === '') {
       return NextResponse.json(
         { 
@@ -98,6 +110,51 @@ export async function POST(request: NextRequest) {
         },
         { status: 400 }
       );
+    }
+
+    // Check for duplicate email or phone number for this user
+    const existingContacts = await db
+      .select()
+      .from(emergencyContacts)
+      .where(
+        and(
+          eq(emergencyContacts.userId, userId),
+          or(
+            eq(emergencyContacts.email, email.trim().toLowerCase()),
+            eq(emergencyContacts.contactPhone, contactPhone.trim())
+          )
+        )
+      );
+
+    if (existingContacts.length > 0) {
+      const duplicateEmail = existingContacts.find(c => c.email === email.trim().toLowerCase());
+      const duplicatePhone = existingContacts.find(c => c.contactPhone === contactPhone.trim());
+      
+      if (duplicateEmail && duplicatePhone) {
+        return NextResponse.json(
+          { 
+            error: 'This email and phone number already exist in your emergency contacts',
+            code: 'DUPLICATE_EMAIL_AND_PHONE'
+          },
+          { status: 409 }
+        );
+      } else if (duplicateEmail) {
+        return NextResponse.json(
+          { 
+            error: 'This email already exists in your emergency contacts',
+            code: 'DUPLICATE_EMAIL'
+          },
+          { status: 409 }
+        );
+      } else if (duplicatePhone) {
+        return NextResponse.json(
+          { 
+            error: 'This phone number already exists in your emergency contacts',
+            code: 'DUPLICATE_PHONE'
+          },
+          { status: 409 }
+        );
+      }
     }
 
     const newContact = await db
