@@ -129,6 +129,23 @@ export default function SignupPage() {
         }
       }
 
+      // Check for duplicate emails and phones among emergency contacts
+      const emails = validContacts.map(c => c.email.trim().toLowerCase()).filter(e => e);
+      const phones = validContacts.map(c => c.contactPhone.trim().replace(/[\s\-]/g, ''));
+      
+      const duplicateEmails = emails.filter((email, index) => emails.indexOf(email) !== index);
+      const duplicatePhones = phones.filter((phone, index) => phones.indexOf(phone) !== index);
+      
+      if (duplicateEmails.length > 0) {
+        toast.error("Each emergency contact must have a unique email address");
+        return;
+      }
+      
+      if (duplicatePhones.length > 0) {
+        toast.error("Each emergency contact must have a unique phone number");
+        return;
+      }
+
       // Submit form
       setIsLoading(true);
       
