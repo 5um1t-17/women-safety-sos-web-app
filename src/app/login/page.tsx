@@ -11,6 +11,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+// Regular expressions for validation
+const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
+
 export default function LoginPage() {
   const router = useRouter();
   const [formData, setFormData] = useState({
@@ -18,9 +21,40 @@ export default function LoginPage() {
     password: "",
   });
   const [isLoading, setIsLoading] = useState(false);
+  const [errors, setErrors] = useState({
+    email: "",
+    password: "",
+  });
+
+  const validateField = (name: string, value: string) => {
+    let error = "";
+
+    if (name === "email" && !emailRegex.test(value)) {
+      error = "Please enter a valid email address";
+    }
+
+    setErrors(prev => ({ ...prev, [name]: error }));
+    return error === "";
+  };
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData({ ...formData, [field]: value });
+    if (errors[field as keyof typeof errors]) {
+      validateField(field, value);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    
+    // Validate email
+    const isEmailValid = validateField("email", formData.email);
+    
+    if (!isEmailValid) {
+      toast.error("Please enter a valid email address");
+      return;
+    }
+
     setIsLoading(true);
     
     try {
@@ -81,11 +115,13 @@ export default function LoginPage() {
                   type="email"
                   placeholder="your@email.com"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                  className="pl-10 h-12 border-2 focus:border-purple-500"
+                  onChange={(e) => handleInputChange("email", e.target.value)}
+                  onBlur={(e) => validateField("email", e.target.value)}
+                  className={`pl-10 h-12 border-2 focus:border-purple-500 ${errors.email ? 'border-red-500' : ''}`}
                   required
                 />
               </div>
+              {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
             </div>
 
             <div className="space-y-2">
@@ -100,15 +136,15 @@ export default function LoginPage() {
                   onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                   className="pl-10 h-12 border-2 focus:border-purple-500"
                   required
+                  autoComplete="off"
                 />
               </div>
             </div>
 
-            <div className="flex items-center justify-between text-sm">
-              <label className="flex items-center space-x-2">
-                <input type="checkbox" className="rounded border-gray-300" />
-                <span className="text-gray-600">Remember me</span>
-              </label>
+            <div className="flex items-center justify-end text-sm">
+              <Link href="/forgot-password" className="text-purple-600 hover:text-purple-700 font-semibold">
+                Forgot password?
+              </Link>
             </div>
 
             <Button

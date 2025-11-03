@@ -11,6 +11,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 
+// Regular expressions for validation
+const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
+const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/;
+const phoneRegex = /^(\+91|91)?[6-9]\d{9}$/;
+const nameRegex = /^[a-zA-Z\s]{2,50}$/;
+
 export default function SignupPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
@@ -28,19 +34,77 @@ export default function SignupPage() {
     ],
   });
 
+  const [errors, setErrors] = useState({
+    fullName: "",
+    email: "",
+    phone: "",
+    password: "",
+    confirmPassword: "",
+  });
+
+  const validateField = (name: string, value: string) => {
+    let error = "";
+
+    switch (name) {
+      case "fullName":
+        if (!nameRegex.test(value)) {
+          error = "Name must be 2-50 characters and contain only letters";
+        }
+        break;
+      case "email":
+        if (!emailRegex.test(value)) {
+          error = "Please enter a valid email address";
+        }
+        break;
+      case "phone":
+        if (!phoneRegex.test(value)) {
+          error = "Please enter a valid Indian phone number (10 digits)";
+        }
+        break;
+      case "password":
+        if (!passwordRegex.test(value)) {
+          error = "Password must be at least 8 characters with uppercase, lowercase, number and special character";
+        }
+        break;
+      case "confirmPassword":
+        if (value !== formData.password) {
+          error = "Passwords do not match";
+        }
+        break;
+    }
+
+    setErrors(prev => ({ ...prev, [name]: error }));
+    return error === "";
+  };
+
+  const handleInputChange = (field: string, value: string) => {
+    setFormData({ ...formData, [field]: value });
+    if (errors[field as keyof typeof errors]) {
+      validateField(field, value);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
     if (step === 1) {
-      // Validate first step
+      // Validate all fields in step 1
+      const isFullNameValid = validateField("fullName", formData.fullName);
+      const isEmailValid = validateField("email", formData.email);
+      const isPhoneValid = validateField("phone", formData.phone);
+      const isPasswordValid = validateField("password", formData.password);
+      const isConfirmPasswordValid = validateField("confirmPassword", formData.confirmPassword);
+
+      if (!isFullNameValid || !isEmailValid || !isPhoneValid || !isPasswordValid || !isConfirmPasswordValid) {
+        toast.error("Please fix all validation errors before continuing");
+        return;
+      }
+
       if (formData.password !== formData.confirmPassword) {
         toast.error("Passwords don't match!");
         return;
       }
-      if (formData.password.length < 8) {
-        toast.error("Password must be at least 8 characters long");
-        return;
-      }
+      
       setStep(2);
     } else {
       // Validate emergency contacts
@@ -53,11 +117,14 @@ export default function SignupPage() {
         return;
       }
 
-      // Validate email format for contacts with emails
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      // Validate email format and phone for contacts
       for (const contact of validContacts) {
         if (contact.email && !emailRegex.test(contact.email)) {
           toast.error(`Invalid email for ${contact.contactName}`);
+          return;
+        }
+        if (!phoneRegex.test(contact.contactPhone)) {
+          toast.error(`Invalid phone number for ${contact.contactName}`);
           return;
         }
       }
@@ -152,11 +219,13 @@ export default function SignupPage() {
                         type="text"
                         placeholder="Your full name"
                         value={formData.fullName}
-                        onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        onChange={(e) => handleInputChange("fullName", e.target.value)}
+                        onBlur={(e) => validateField("fullName", e.target.value)}
+                        className={`pl-10 h-12 border-2 focus:border-purple-500 ${errors.fullName ? 'border-red-500' : ''}`}
                         required
                       />
                     </div>
+                    {errors.fullName && <p className="text-red-500 text-xs mt-1">{errors.fullName}</p>}
                   </div>
 
                   <div className="space-y-2">
@@ -168,11 +237,13 @@ export default function SignupPage() {
                         type="tel"
                         placeholder="+91 98765 43210"
                         value={formData.phone}
-                        onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        onChange={(e) => handleInputChange("phone", e.target.value)}
+                        onBlur={(e) => validateField("phone", e.target.value)}
+                        className={`pl-10 h-12 border-2 focus:border-purple-500 ${errors.phone ? 'border-red-500' : ''}`}
                         required
                       />
                     </div>
+                    {errors.phone && <p className="text-red-500 text-xs mt-1">{errors.phone}</p>}
                   </div>
                 </div>
 
@@ -185,11 +256,13 @@ export default function SignupPage() {
                       type="email"
                       placeholder="your@email.com"
                       value={formData.email}
-                      onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="pl-10 h-12 border-2 focus:border-purple-500"
+                      onChange={(e) => handleInputChange("email", e.target.value)}
+                      onBlur={(e) => validateField("email", e.target.value)}
+                      className={`pl-10 h-12 border-2 focus:border-purple-500 ${errors.email ? 'border-red-500' : ''}`}
                       required
                     />
                   </div>
+                  {errors.email && <p className="text-red-500 text-xs mt-1">{errors.email}</p>}
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-6">
@@ -202,11 +275,14 @@ export default function SignupPage() {
                         type="password"
                         placeholder="••••••••"
                         value={formData.password}
-                        onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        onChange={(e) => handleInputChange("password", e.target.value)}
+                        onBlur={(e) => validateField("password", e.target.value)}
+                        className={`pl-10 h-12 border-2 focus:border-purple-500 ${errors.password ? 'border-red-500' : ''}`}
                         required
+                        autoComplete="off"
                       />
                     </div>
+                    {errors.password && <p className="text-red-500 text-xs mt-1">{errors.password}</p>}
                   </div>
 
                   <div className="space-y-2">
@@ -218,12 +294,21 @@ export default function SignupPage() {
                         type="password"
                         placeholder="••••••••"
                         value={formData.confirmPassword}
-                        onChange={(e) => setFormData({ ...formData, confirmPassword: e.target.value })}
-                        className="pl-10 h-12 border-2 focus:border-purple-500"
+                        onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
+                        onBlur={(e) => validateField("confirmPassword", e.target.value)}
+                        className={`pl-10 h-12 border-2 focus:border-purple-500 ${errors.confirmPassword ? 'border-red-500' : ''}`}
                         required
+                        autoComplete="off"
                       />
                     </div>
+                    {errors.confirmPassword && <p className="text-red-500 text-xs mt-1">{errors.confirmPassword}</p>}
                   </div>
+                </div>
+
+                <div className="bg-purple-50 border border-purple-200 rounded-lg p-3">
+                  <p className="text-xs text-purple-900">
+                    <strong>Password requirements:</strong> At least 8 characters, one uppercase, one lowercase, one number, and one special character (@$!%*?&#)
+                  </p>
                 </div>
 
                 <Button
