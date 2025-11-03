@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Mail, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Shield, Mail, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 
@@ -53,7 +53,12 @@ export default function ForgotPasswordPage() {
         setEmailSent(true);
         toast.success("Reset link sent! Check your email.");
       } else {
-        toast.error(data.error || "Failed to send reset link. Please try again.");
+        // Show specific error message
+        if (data.code === 'EMAIL_SEND_FAILED') {
+          toast.error("Email service configuration issue. Please contact support or try again later.");
+        } else {
+          toast.error(data.error || "Failed to send reset link. Please try again.");
+        }
       }
     } catch (error) {
       console.error("Forgot password error:", error);
@@ -86,6 +91,15 @@ export default function ForgotPasswordPage() {
                 <p className="text-gray-600">
                   Enter your email address and we'll send you a link to reset your password
                 </p>
+              </div>
+
+              {/* Email service notice */}
+              <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg flex items-start space-x-3">
+                <AlertCircle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                <div className="text-sm text-blue-800">
+                  <p className="font-semibold">Important:</p>
+                  <p>Password reset emails are sent via Resend. Make sure your email address is verified in the system.</p>
+                </div>
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-6">

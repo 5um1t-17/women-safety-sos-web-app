@@ -3,7 +3,9 @@ import { db } from '@/db';
 import { users } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import crypto from 'crypto';
-import nodemailer from 'nodemailer';
+import { Resend } from 'resend';
+
+const resend = new Resend(process.env.RESEND_API_KEY);
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
 
     // If user exists, generate reset token and send email
     if (existingUser.length > 0) {
-      const resetToken = crypto.randomBytes(16).toString('hex');
+      const resetToken = crypto.randomBytes(32).toString('hex');
       const resetTokenExpiry = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 
       await db.update(users)
@@ -43,22 +45,12 @@ export async function POST(request: NextRequest) {
         })
         .where(eq(users.id, existingUser[0].id));
 
-      // Send reset email
+      // Send reset email using Resend
       try {
-        const transporter = nodemailer.createTransport({
-          host: process.env.EMAIL_HOST || 'smtp.gmail.com',
-          port: parseInt(process.env.EMAIL_PORT || '587'),
-          secure: false,
-          auth: {
-            user: process.env.EMAIL_USER,
-            pass: process.env.EMAIL_PASSWORD,
-          },
-        });
-
         const resetUrl = `${process.env.NEXT_PUBLIC_APP_URL || 'http://localhost:3000'}/reset-password?token=${resetToken}`;
 
-        await transporter.sendMail({
-          from: `"SafeHer Security" <${process.env.EMAIL_USER}>`,
+        const { data, error } = await resend.emails.send({
+          from: 'SafeHer <onboarding@resend.dev>',
           to: normalizedEmail,
           subject: '🔒 Reset Your SafeHer Password',
           html: `
@@ -108,9 +100,28 @@ export async function POST(request: NextRequest) {
             </html>
           `,
         });
+
+        if (error) {
+          console.error('Resend email error:', error);
+          return NextResponse.json(
+            { 
+              error: 'Failed to send password reset email. Please try again later.',
+              code: 'EMAIL_SEND_FAILED'
+            },
+            { status: 500 }
+          );
+        }
+
+        console.log('Password reset email sent successfully:', data);
       } catch (emailError) {
         console.error('Error sending reset email:', emailError);
-        // Continue without failing - user still gets success message
+        return NextResponse.json(
+          { 
+            error: 'Failed to send password reset email. Please try again later.',
+            code: 'EMAIL_SEND_FAILED'
+          },
+          { status: 500 }
+        );
       }
     }
 
