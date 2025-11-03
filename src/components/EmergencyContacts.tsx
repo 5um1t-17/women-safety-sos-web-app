@@ -49,6 +49,7 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
   const [errors, setErrors] = useState({
     contactPhone: "",
     email: "",
+    general: "",
   });
 
   useEffect(() => {
@@ -85,22 +86,65 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
     return error === "";
   };
 
+  const checkForDuplicates = () => {
+    const normalizedEmail = newContact.email.trim().toLowerCase();
+    const normalizedPhone = newContact.contactPhone.trim().replace(/[\s\-]/g, '');
+    
+    const duplicateEmail = contacts.find(c => 
+      c.email.toLowerCase() === normalizedEmail
+    );
+    const duplicatePhone = contacts.find(c => 
+      c.contactPhone.replace(/[\s\-]/g, '') === normalizedPhone
+    );
+    
+    let newErrors = { ...errors };
+    
+    if (duplicateEmail && duplicatePhone) {
+      newErrors.email = "This email already exists in your emergency contacts";
+      newErrors.contactPhone = "This phone number already exists in your emergency contacts";
+      newErrors.general = "Both email and phone number already exist";
+    } else if (duplicateEmail) {
+      newErrors.email = "This email already exists in your emergency contacts";
+      newErrors.general = "";
+    } else if (duplicatePhone) {
+      newErrors.contactPhone = "This phone number already exists in your emergency contacts";
+      newErrors.general = "";
+    } else {
+      newErrors.email = "";
+      newErrors.contactPhone = "";
+      newErrors.general = "";
+    }
+    
+    setErrors(newErrors);
+    return !duplicateEmail && !duplicatePhone;
+  };
+
   const handleInputChange = (field: string, value: string) => {
     setNewContact({ ...newContact, [field]: value });
     if (errors[field as keyof typeof errors]) {
       validateField(field, value);
+    }
+    // Clear general error when user starts typing
+    if (errors.general) {
+      setErrors(prev => ({ ...prev, general: "" }));
     }
   };
 
   const addContact = async () => {
     if (!userId) return;
 
-    // Validate email
+    // Validate format first
     const isEmailValid = validateField("email", newContact.email);
     const isPhoneValid = validateField("contactPhone", newContact.contactPhone);
 
     if (!isEmailValid || !isPhoneValid) {
       toast.error("Please fix validation errors before submitting");
+      return;
+    }
+
+    // Check for duplicates
+    if (!checkForDuplicates()) {
+      toast.error("This contact already exists in your emergency contacts");
       return;
     }
 
@@ -121,12 +165,29 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
 
       if (response.ok) {
         setNewContact({ contactName: "", contactPhone: "", email: "", relationship: "" });
-        setErrors({ contactPhone: "", email: "" });
+        setErrors({ contactPhone: "", email: "", general: "" });
         setShowAddDialog(false);
         fetchContacts();
         toast.success("Emergency contact added successfully");
       } else {
-        toast.error(data.error || "Failed to add contact");
+        // Handle specific error codes from backend
+        if (data.code === 'DUPLICATE_EMAIL') {
+          setErrors(prev => ({ ...prev, email: data.error, general: "" }));
+          toast.error(data.error);
+        } else if (data.code === 'DUPLICATE_PHONE') {
+          setErrors(prev => ({ ...prev, contactPhone: data.error, general: "" }));
+          toast.error(data.error);
+        } else if (data.code === 'DUPLICATE_EMAIL_AND_PHONE') {
+          setErrors(prev => ({ 
+            ...prev, 
+            email: "This email already exists", 
+            contactPhone: "This phone number already exists",
+            general: data.error 
+          }));
+          toast.error(data.error);
+        } else {
+          toast.error(data.error || "Failed to add contact");
+        }
       }
     } catch (error) {
       console.error("Error adding contact:", error);
@@ -174,7 +235,14 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
           <Phone className="w-5 h-5 mr-2 text-purple-600" />
           Emergency Contacts
         </h2>
-        <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+        <Dialog open={showAddDialog} onOpenChange={(open) => {
+          setShowAddDialog(open);
+          if (!open) {
+            // Reset form and errors when dialog closes
+            setNewContact({ contactName: "", contactPhone: "", email: "", relationship: "" });
+            setErrors({ contactPhone: "", email: "", general: "" });
+          }
+        }}>
           <DialogTrigger asChild>
             <Button size="sm" className="bg-purple-600 hover:bg-purple-700">
               <Plus className="w-4 h-4 mr-1" />
@@ -188,6 +256,11 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
                 Add a trusted contact who will receive SOS alerts via SMS and email.
               </DialogDescription>
             </DialogHeader>
+            {errors.general && (
+              <div className="bg-red-50 border border-red-200 text-red-600 px-4 py-3 rounded-lg text-sm">
+                {errors.general}
+              </div>
+            )}
             <div className="space-y-4 pt-4">
               <div className="space-y-2">
                 <Label htmlFor="name">Name</Label>
