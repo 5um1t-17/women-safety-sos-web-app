@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Mail, Lock, User, Phone, ArrowRight, UserPlus } from "lucide-react";
+import { Shield, Mail, Lock, User, Phone, ArrowRight, UserPlus, CheckCircle } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -21,6 +21,7 @@ export default function SignupPage() {
   const router = useRouter();
   const [step, setStep] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [showVerificationMessage, setShowVerificationMessage] = useState(false);
   const [formData, setFormData] = useState({
     fullName: "",
     email: "",
@@ -167,8 +168,8 @@ export default function SignupPage() {
         const data = await response.json();
 
         if (response.ok) {
-          toast.success("Account created successfully! Please login.");
-          router.push("/login");
+          setShowVerificationMessage(true);
+          toast.success("Account created! Please check your email to verify.");
         } else {
           toast.error(data.error || "Registration failed. Please try again.");
         }
@@ -186,6 +187,54 @@ export default function SignupPage() {
     newContacts[index][field] = value;
     setFormData({ ...formData, emergencyContacts: newContacts });
   };
+
+  if (showVerificationMessage) {
+    return (
+      <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, scale: 0.9 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.5 }}
+          className="w-full max-w-md"
+        >
+          <Link href="/" className="flex items-center justify-center space-x-2 mb-8">
+            <Shield className="w-10 h-10 text-purple-600" />
+            <span className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
+              SafeHer
+            </span>
+          </Link>
+
+          <Card className="p-8 shadow-2xl border-2 border-purple-100 text-center">
+            <CheckCircle className="w-20 h-20 text-green-600 mx-auto mb-4" />
+            <h1 className="text-3xl font-bold text-gray-900 mb-3">Check Your Email!</h1>
+            <p className="text-gray-600 mb-4">
+              We've sent a verification link to <strong>{formData.email}</strong>
+            </p>
+            <div className="bg-purple-50 border border-purple-200 rounded-lg p-4 mb-6">
+              <p className="text-sm text-purple-900">
+                📧 Please check your inbox (and spam folder) for a verification email from SafeHer.
+                Click the link in the email to verify your account and complete registration.
+              </p>
+              <p className="text-xs text-purple-700 mt-2">
+                The verification link will expire in 24 hours.
+              </p>
+            </div>
+            <Link href="/login">
+              <Button className="w-full h-12 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+                Go to Login
+              </Button>
+            </Link>
+          </Card>
+
+          <div className="mt-6 text-center">
+            <Link href="/" className="text-gray-600 hover:text-purple-600 transition-colors">
+              ← Back to Home
+            </Link>
+          </div>
+        </motion.div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50 flex items-center justify-center p-4 py-12">

@@ -9,6 +9,9 @@ export const users = sqliteTable('users', {
   passwordHash: text('password_hash').notNull(),
   resetToken: text('reset_token'),
   resetTokenExpiry: text('reset_token_expiry'),
+  emailVerified: integer('email_verified', { mode: 'boolean' }).default(false).notNull(),
+  verificationToken: text('verification_token'),
+  verificationTokenExpiry: text('verification_token_expiry'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 });
