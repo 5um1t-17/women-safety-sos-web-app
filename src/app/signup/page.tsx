@@ -167,8 +167,9 @@ export default function SignupPage() {
         const data = await response.json();
 
         if (response.ok) {
-          toast.success("Account created successfully! Please login.");
-          router.push("/login");
+          localStorage.setItem("user", JSON.stringify(data.user));
+          toast.success("Account created. You’re now signed in.");
+          router.replace("/dashboard");
         } else {
           toast.error(data.error || "Registration failed. Please try again.");
         }
@@ -341,7 +342,7 @@ export default function SignupPage() {
                 <div className="space-y-6">
                   <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
                     <p className="text-sm text-purple-900">
-                      <strong>Important:</strong> Add at least 2 emergency contacts who will receive SMS and email alerts with photos when you trigger SOS.
+                      <strong>Important:</strong> Add at least 2 emergency contacts. With email delivery configured, they’ll receive your SOS message and location by email. SMS and photo alerts are not available yet.
                     </p>
                   </div>
 

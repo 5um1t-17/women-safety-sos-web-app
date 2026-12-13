@@ -18,10 +18,19 @@ interface SOSButtonProps {
   location: { lat: number; lng: number } | null;
 }
 
+interface EmailNotificationSummary {
+  configured: boolean;
+  totalContacts: number;
+  sent: number;
+  failed: number;
+  skipped: number;
+}
+
 export default function SOSButton({ userId, location }: SOSButtonProps) {
   const [isPressed, setIsPressed] = useState(false);
   const [progress, setProgress] = useState(0);
   const [showConfirmation, setShowConfirmation] = useState(false);
+  const [emailSummary, setEmailSummary] = useState<EmailNotificationSummary | null>(null);
   const timerRef = useRef<NodeJS.Timeout | null>(null);
   const progressRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -74,7 +83,9 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
         }),
       });
 
+      const data = await response.json();
       if (response.ok) {
+        setEmailSummary(data.emailNotifications ?? null);
         setShowConfirmation(true);
         
         // Reset states
@@ -84,7 +95,15 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
           clearInterval(progressRef.current);
         }
         
-        toast.success("SOS alert location saved.");
+        if (data.emailNotifications?.sent > 0) {
+          toast.success(`SOS saved. Email sent to ${data.emailNotifications.sent} emergency contact(s).`);
+        } else if (data.emailNotifications?.configured === false) {
+          toast.message("SOS saved, but email alerts are not configured yet.");
+        } else if (data.emailNotifications?.failed > 0) {
+          toast.error("SOS saved, but email delivery failed. Check your email settings.");
+        } else {
+          toast.success("SOS alert and location saved.");
+        }
       } else {
         throw new Error("Failed to send SOS alert");
       }
@@ -165,7 +184,14 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
             </DialogTitle>
             <DialogDescription className="space-y-4 pt-4">
               <p className="text-gray-700">
-                Your SOS alert and location have been saved. This version does not send SMS or email notifications yet.
+                Your SOS alert and location have been saved.
+                {emailSummary?.sent
+                  ? ` Email sent to ${emailSummary.sent} of ${emailSummary.totalContacts} emergency contact(s).`
+                  : emailSummary?.configured === false
+                    ? " Email notifications are not configured, so no email was sent."
+                    : emailSummary?.failed
+                      ? ` Email delivery failed for ${emailSummary.failed} contact(s).${emailSummary.sent ? ` ${emailSummary.sent} email(s) were sent.` : ""}`
+                      : " No emergency contact emails were available to notify."}
               </p>
               <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-2">
                 <p className="text-sm font-semibold text-green-900">Alert details:</p>

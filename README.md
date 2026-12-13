@@ -1,11 +1,11 @@
 # SafeHer — Women’s Safety SOS Platform
 
-SafeHer is a full-stack portfolio project with a Java Spring Boot REST API, a Next.js web interface, and a Supabase PostgreSQL database. It supports account registration and login, emergency contacts, location-tagged SOS alert history, and password reset flows.
+SafeHer is a full-stack portfolio project with a Java Spring Boot REST API, a Next.js web interface, and a Supabase PostgreSQL database. It supports account registration with immediate sign-in, login, emergency contacts, location-tagged SOS alert history, and password reset flows. When SMTP is configured, SOS alerts email the user's registered emergency contacts with the alert time and a map link.
 
 ## Tech stack
 
 - **Backend:** Java 21, Spring Boot 4.2, Spring MVC, Spring Data JPA, Bean Validation
-- **Frontend:** Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS
 - **Database:** Supabase PostgreSQL with Flyway schema migrations
 - **Build tools:** Maven for the backend, npm for the frontend
 
@@ -40,7 +40,7 @@ src/
 1. Create a Supabase project and open **Project Settings → Database → Connection string**.
 2. Choose the session pooler connection and copy its host, database, username, and password into `.env` using the variables in `.env.example`.
 3. Run the backend once. Flyway applies `backend/src/main/resources/db/migration/V1__create_safeher_tables.sql` to the connected database.
-4. Add optional email and Google Maps values in `.env` if those integrations are needed.
+4. Add SMTP settings in `.env` to enable password reset and SOS email delivery. Add the Google Maps API key if map tiles are needed.
 
 Keep `.env` private. The example file contains placeholders only; never commit database passwords, API keys, or mail credentials.
 
@@ -58,6 +58,8 @@ npm run dev
 ```
 
 Open <http://localhost:3000>. Next.js forwards `/api/*` requests to the Java API at `http://localhost:8080` by default. Set `BACKEND_API_URL` when the API runs elsewhere.
+
+To enable email, set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SMTP_AUTH`, and `EMAIL_SMTP_STARTTLS`. For Gmail, use an App Password rather than your regular account password. Without SMTP configuration, SOS alerts are saved but email notifications are marked as not configured.
 
 ## API routes
 
@@ -78,4 +80,4 @@ npm run build
 
 ## Learning project notes
 
-Passwords are stored as BCrypt hashes. The current UI keeps the signed-in user in browser storage, and the API currently permits unauthenticated requests for demonstration. Add server-side sessions or token authentication and verify record ownership before deploying this application for real users. SMS delivery is not configured in this version; SOS coordinates and alert history are persisted in Supabase.
+Passwords are stored as BCrypt hashes. The current UI keeps the signed-in user in browser storage, and the API currently permits unauthenticated requests for demonstration. Add server-side sessions or token authentication and verify record ownership before deploying this application for real users. SMS and photo delivery are not implemented; SOS coordinates and alert history are persisted in Supabase, and email is sent only when SMTP is configured.
