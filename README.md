@@ -32,7 +32,7 @@ src/
 
 - Java 21 or newer
 - Maven 3.6.3 or newer
-- Node.js 20 or newer and npm
+- Node.js 20.9 or newer and npm
 - A Supabase project with a PostgreSQL database
 
 ## Configure Supabase

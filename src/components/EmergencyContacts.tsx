@@ -97,7 +97,7 @@ export default function EmergencyContacts({ userId }: EmergencyContactsProps) {
       c.contactPhone.replace(/[\s\-]/g, '') === normalizedPhone
     );
     
-    let newErrors = { ...errors };
+    const newErrors = { ...errors };
     
     if (duplicateEmail && duplicatePhone) {
       newErrors.email = "This email already exists in your emergency contacts";
