@@ -34,6 +34,9 @@ spring:
     properties:
       mail.smtp.auth: ${EMAIL_SMTP_AUTH:false}
       mail.smtp.starttls.enable: ${EMAIL_SMTP_STARTTLS:false}
+      mail.smtp.connectiontimeout: 5000
+      mail.smtp.timeout: 5000
+      mail.smtp.writetimeout: 5000
 
 app:
   frontend-origin: ${FRONTEND_ORIGIN:http://localhost:3000}

@@ -1,6 +1,7 @@
 package com.safeher.api.alert;
 
 import com.safeher.api.contact.EmergencyContactRepository;
+import com.safeher.api.contact.EmergencyContact;
 import com.safeher.api.user.User;
 import com.safeher.api.user.UserRepository;
 import jakarta.validation.Valid;
@@ -19,9 +20,14 @@ public class SosAlertController {
     private final SosAlertRepository alerts;
     private final UserRepository users;
     private final EmergencyContactRepository contacts;
+    private final SosEmailNotificationService emailNotifications;
 
-    public SosAlertController(SosAlertRepository alerts, UserRepository users, EmergencyContactRepository contacts) {
-        this.alerts = alerts; this.users = users; this.contacts = contacts;
+    public SosAlertController(SosAlertRepository alerts, UserRepository users, EmergencyContactRepository contacts,
+                              SosEmailNotificationService emailNotifications) {
+        this.alerts = alerts;
+        this.users = users;
+        this.contacts = contacts;
+        this.emailNotifications = emailNotifications;
     }
 
     public record CreateAlertRequest(@NotNull Long userId, @NotNull Double latitude,
@@ -40,12 +46,13 @@ public class SosAlertController {
         alert.setLongitude(request.longitude());
         alert.setAlertMessage(request.alertMessage());
         SosAlert saved = alerts.save(alert);
-        int contactCount = contacts.findAllByUserIdOrderByIdAsc(user.getId()).size();
+        List<EmergencyContact> emergencyContacts = contacts.findAllByUserIdOrderByIdAsc(user.getId());
+        Map<String, Object> emailSummary = emailNotifications.sendAlert(saved, emergencyContacts);
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
                 "message", "SOS alert created successfully",
                 "alert", AlertResponse.from(saved),
-                "smsNotifications", Map.of("totalContacts", contactCount, "sent", 0, "failed", 0, "results", List.of()),
-                "emailNotifications", Map.of("totalContacts", contactCount, "sent", 0, "failed", 0, "photosCaptured", 0, "results", List.of())
+                "smsNotifications", Map.of("totalContacts", emergencyContacts.size(), "sent", 0, "failed", 0, "skipped", emergencyContacts.size(), "configured", false, "results", List.of()),
+                "emailNotifications", emailSummary
         ));
     }
 
