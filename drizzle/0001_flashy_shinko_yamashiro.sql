@@ -1,1 +1,0 @@
-ALTER TABLE `emergency_contacts` ADD `email` text NOT NULL;
