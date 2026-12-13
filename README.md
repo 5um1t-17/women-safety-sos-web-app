@@ -1,0 +1,81 @@
+# SafeHer — Women’s Safety SOS Platform
+
+SafeHer is a full-stack portfolio project with a Java Spring Boot REST API, a Next.js web interface, and a Supabase PostgreSQL database. It supports account registration and login, emergency contacts, location-tagged SOS alert history, and password reset flows.
+
+## Tech stack
+
+- **Backend:** Java 21, Spring Boot 4.2, Spring MVC, Spring Data JPA, Bean Validation
+- **Frontend:** Next.js 15, React 19, TypeScript, Tailwind CSS
+- **Database:** Supabase PostgreSQL with Flyway schema migrations
+- **Build tools:** Maven for the backend, npm for the frontend
+
+## Project structure
+
+```text
+backend/
+  src/main/java/com/safeher/api/
+    alert/       SOS alert controller, entity, repository
+    config/      CORS, security and API error handling
+    contact/     Emergency contact controller, entity, repository
+    user/        Authentication, profiles and user entity
+  src/main/resources/
+    db/migration/  Versioned PostgreSQL migrations
+    application.yml
+src/
+  app/           Next.js pages and styles
+  components/    UI and application components
+  hooks/         Shared React hooks
+  lib/           Shared frontend utilities
+```
+
+## Requirements
+
+- Java 21 or newer
+- Maven 3.6.3 or newer
+- Node.js 20 or newer and npm
+- A Supabase project with a PostgreSQL database
+
+## Configure Supabase
+
+1. Create a Supabase project and open **Project Settings → Database → Connection string**.
+2. Choose the session pooler connection and copy its host, database, username, and password into `.env` using the variables in `.env.example`.
+3. Run the backend once. Flyway applies `backend/src/main/resources/db/migration/V1__create_safeher_tables.sql` to the connected database.
+4. Add optional email and Google Maps values in `.env` if those integrations are needed.
+
+Keep `.env` private. The example file contains placeholders only; never commit database passwords, API keys, or mail credentials.
+
+## Run locally
+
+Copy `.env.example` to `.env`, then open two terminals:
+
+```bash
+# Terminal 1: Java REST API
+npm run backend:run
+
+# Terminal 2: Next.js frontend
+npm install
+npm run dev
+```
+
+Open <http://localhost:3000>. Next.js forwards `/api/*` requests to the Java API at `http://localhost:8080` by default. Set `BACKEND_API_URL` when the API runs elsewhere.
+
+## API routes
+
+- `POST /api/auth/signup` and `POST /api/auth/login`
+- `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
+- `GET /api/user/profile?id={userId}`
+- `GET`, `POST`, `PUT`, `DELETE /api/emergency-contacts`
+- `POST /api/sos/alert`
+- `GET /api/sos/alerts?userId={userId}`
+- `PUT /api/sos/alerts/resolve?id={alertId}`
+
+## Build
+
+```bash
+npm run backend:build
+npm run build
+```
+
+## Learning project notes
+
+Passwords are stored as BCrypt hashes. The current UI keeps the signed-in user in browser storage, and the API currently permits unauthenticated requests for demonstration. Add server-side sessions or token authentication and verify record ownership before deploying this application for real users. SMS delivery is not configured in this version; SOS coordinates and alert history are persisted in Supabase.
