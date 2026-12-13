@@ -1,13 +1,10 @@
 package com.safeher.api.alert;
 
 import com.safeher.api.contact.EmergencyContact;
+import com.safeher.api.mail.MailDeliveryService;
 import com.safeher.api.user.User;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 
 import java.time.OffsetDateTime;
@@ -21,18 +18,14 @@ import java.util.Map;
 public class SosEmailNotificationService {
     private static final Logger logger = LoggerFactory.getLogger(SosEmailNotificationService.class);
 
-    private final ObjectProvider<JavaMailSender> mailSenderProvider;
-    private final String mailFrom;
+    private final MailDeliveryService mailDelivery;
 
-    public SosEmailNotificationService(ObjectProvider<JavaMailSender> mailSenderProvider,
-                                       @Value("${EMAIL_USER:}") String mailFrom) {
-        this.mailSenderProvider = mailSenderProvider;
-        this.mailFrom = mailFrom;
+    public SosEmailNotificationService(MailDeliveryService mailDelivery) {
+        this.mailDelivery = mailDelivery;
     }
 
     public Map<String, Object> sendAlert(SosAlert alert, List<EmergencyContact> contacts) {
-        JavaMailSender mailSender = mailSenderProvider.getIfAvailable();
-        boolean configured = mailSender != null && !mailFrom.isBlank();
+        boolean configured = mailDelivery.isConfigured();
         List<Map<String, String>> results = new ArrayList<>();
         int sent = 0;
         int failed = 0;
@@ -45,14 +38,15 @@ public class SosEmailNotificationService {
                 skipped++;
             } else {
                 try {
-                    mailSender.send(buildMessage(alert, contact));
+                    mailDelivery.send(contact.getEmail(), contact.getContactName(),
+                            buildSubject(alert), buildText(alert, contact));
                     status = "sent";
                     sent++;
                 } catch (RuntimeException exception) {
                     status = "failed";
                     failed++;
                     logger.warn("Unable to send SOS email for alert {} to emergency contact {} ({})",
-                            alert.getId(), contact.getId(), exception.getClass().getSimpleName());
+                            alert.getId(), contact.getId(), describeFailure(exception));
                 }
             }
 
@@ -72,16 +66,15 @@ public class SosEmailNotificationService {
         return summary;
     }
 
-    private SimpleMailMessage buildMessage(SosAlert alert, EmergencyContact contact) {
+    private String buildSubject(SosAlert alert) {
+        return "SafeHer SOS: Emergency alert from " + alert.getUser().getFullName();
+    }
+
+    private String buildText(SosAlert alert, EmergencyContact contact) {
         User user = alert.getUser();
         String locationUrl = "https://www.google.com/maps?q=" + alert.getLatitude() + "," + alert.getLongitude();
         OffsetDateTime createdAt = alert.getCreatedAt() == null ? OffsetDateTime.now() : alert.getCreatedAt();
-
-        SimpleMailMessage message = new SimpleMailMessage();
-        message.setFrom(mailFrom);
-        message.setTo(contact.getEmail());
-        message.setSubject("SafeHer SOS: Emergency alert from " + user.getFullName());
-        message.setText("Hello " + contact.getContactName() + ",\n\n"
+        return "Hello " + contact.getContactName() + ",\n\n"
                 + user.getFullName() + " has triggered an SOS alert and may need immediate assistance.\n\n"
                 + "Phone: " + user.getPhone() + "\n"
                 + "Time: " + createdAt.format(DateTimeFormatter.ISO_OFFSET_DATE_TIME) + "\n"
@@ -89,7 +82,17 @@ public class SosEmailNotificationService {
                 + "Open map: " + locationUrl + "\n\n"
                 + "Message: " + (alert.getAlertMessage() == null ? "Emergency assistance requested." : alert.getAlertMessage()) + "\n\n"
                 + "Please contact them and call local emergency services if needed.\n"
-                + "This email was sent by SafeHer to your registered emergency contact address.");
-        return message;
+                + "This email was sent by SafeHer to your registered emergency contact address.";
+    }
+
+    private String describeFailure(RuntimeException exception) {
+        if (exception instanceof org.springframework.web.client.RestClientResponseException response) {
+            return "Email API HTTP " + response.getStatusCode().value();
+        }
+        Throwable rootCause = exception;
+        while (rootCause.getCause() != null && rootCause.getCause() != rootCause) {
+            rootCause = rootCause.getCause();
+        }
+        return rootCause.getClass().getSimpleName();
     }
 }

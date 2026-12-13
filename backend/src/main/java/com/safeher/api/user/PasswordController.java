@@ -1,14 +1,14 @@
 package com.safeher.api.user;
 
+import com.safeher.api.mail.MailDeliveryService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
-import org.springframework.beans.factory.ObjectProvider;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
-import org.springframework.mail.SimpleMailMessage;
-import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.*;
 import java.time.OffsetDateTime;
@@ -18,18 +18,19 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/auth")
 public class PasswordController {
+    private static final Logger logger = LoggerFactory.getLogger(PasswordController.class);
+
     private final UserRepository users;
     private final PasswordEncoder encoder;
-    private final ObjectProvider<JavaMailSender> mailSender;
+    private final MailDeliveryService mailDelivery;
     private final String appUrl;
-    private final String mailFrom;
 
-    public PasswordController(UserRepository users, PasswordEncoder encoder,
-                              ObjectProvider<JavaMailSender> mailSender,
-                              @Value("${app.frontend-origin}") String appUrl,
-                              @Value("${EMAIL_USER:}") String mailFrom) {
-        this.users = users; this.encoder = encoder; this.mailSender = mailSender;
-        this.appUrl = appUrl; this.mailFrom = mailFrom;
+    public PasswordController(UserRepository users, PasswordEncoder encoder, MailDeliveryService mailDelivery,
+                              @Value("${app.frontend-origin}") String appUrl) {
+        this.users = users;
+        this.encoder = encoder;
+        this.mailDelivery = mailDelivery;
+        this.appUrl = appUrl;
     }
 
     public record ForgotRequest(@NotBlank @Email String email) {}
@@ -42,15 +43,15 @@ public class PasswordController {
             user.setResetToken(token);
             user.setResetTokenExpiry(OffsetDateTime.now().plusHours(1));
             users.save(user);
-            JavaMailSender sender = mailSender.getIfAvailable();
-            if (sender != null && !mailFrom.isBlank()) {
-                SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom(mailFrom);
-                message.setTo(user.getEmail());
-                message.setSubject("Reset your SafeHer password");
-                message.setText("Use this link within one hour to reset your password: "
-                        + appUrl + "/reset-password?token=" + token);
-                sender.send(message);
+            if (mailDelivery.isConfigured()) {
+                try {
+                    mailDelivery.send(user.getEmail(), user.getFullName(), "Reset your SafeHer password",
+                            "Use this link within one hour to reset your password: "
+                                    + appUrl + "/reset-password?token=" + token);
+                } catch (RuntimeException exception) {
+                    logger.warn("Unable to send password reset email for user {} ({})",
+                            user.getId(), exception.getClass().getSimpleName());
+                }
             }
         });
         return ResponseEntity.ok(Map.of("message", "If an account with that email exists, a password reset link has been sent."));
