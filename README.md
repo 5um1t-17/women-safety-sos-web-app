@@ -40,7 +40,7 @@ src/
 1. Create a Supabase project and open **Project Settings → Database → Connection string**.
 2. Choose the session pooler connection and copy its host, database, username, and password into `.env` using the variables in `.env.example`.
 3. Run the backend once. Flyway applies `backend/src/main/resources/db/migration/V1__create_safeher_tables.sql` to the connected database.
-4. Add SMTP settings in `.env` to enable password reset and SOS email delivery. Add the Google Maps API key if map tiles are needed.
+4. Add a Brevo API key and verified sender address in `.env` to enable password reset and SOS email delivery. Add the Google Maps API key if map tiles are needed.
 
 Keep `.env` private. The example file contains placeholders only; never commit database passwords, API keys, or mail credentials.
 
@@ -59,7 +59,7 @@ npm run dev
 
 Open <http://localhost:3000>. Next.js forwards `/api/*` requests to the Java API at `http://localhost:8080` by default. Set `BACKEND_API_URL` when the API runs elsewhere.
 
-To enable email, set `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SMTP_AUTH`, and `EMAIL_SMTP_STARTTLS`. For Gmail, use an App Password rather than your regular account password. Without SMTP configuration, SOS alerts are saved but email notifications are marked as not configured.
+To enable email on Railway Trial/Free/Hobby, set `BREVO_API_KEY` and `EMAIL_USER` to a sender address registered and verified in Brevo. The app sends through Brevo's HTTPS API, which works on plans where outbound SMTP is disabled. An SMTP fallback is available for local development or hosts that permit SMTP egress; configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SMTP_AUTH`, and `EMAIL_SMTP_STARTTLS`. Without a configured provider, SOS alerts are saved but email notifications are marked as not configured.
 
 ## API routes
 
@@ -80,4 +80,4 @@ npm run build
 
 ## Learning project notes
 
-Passwords are stored as BCrypt hashes. The current UI keeps the signed-in user in browser storage, and the API currently permits unauthenticated requests for demonstration. Add server-side sessions or token authentication and verify record ownership before deploying this application for real users. SMS and photo delivery are not implemented; SOS coordinates and alert history are persisted in Supabase, and email is sent only when SMTP is configured.
+Passwords are stored as BCrypt hashes. The current UI keeps the signed-in user in browser storage, and the API currently permits unauthenticated requests for demonstration. Add server-side sessions or token authentication and verify record ownership before deploying this application for real users. SMS and photo delivery are not implemented; SOS coordinates and alert history are persisted in Supabase, and email is sent only when a provider is configured.
