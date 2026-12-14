@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Mail, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
+import { Mail, ArrowRight, CheckCircle2, AlertCircle } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
 import ThemeToggle from "@/components/ThemeToggle";
+import SafeHerBrandLink from "@/components/SafeHerBrandLink";
 
 // Regular expressions for validation
 const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
@@ -78,12 +79,7 @@ export default function ForgotPasswordPage() {
         transition={{ duration: 0.6 }}
         className="w-full max-w-md"
       >
-        <Link href="/" className="flex items-center justify-center space-x-2 mb-8">
-          <Shield className="w-10 h-10 text-purple-600" />
-          <span className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-            SafeHer
-          </span>
-        </Link>
+        <SafeHerBrandLink className="flex items-center justify-center space-x-2 mb-8" iconClassName="w-10 h-10 text-purple-600" labelClassName="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent" />
 
         <Card className="p-8 shadow-2xl border-2 border-purple-100">
           {!emailSent ? (

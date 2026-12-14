@@ -2,28 +2,39 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Menu, X, Shield } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import ThemeToggle from "@/components/ThemeToggle";
+import SafeHerBrandLink from "@/components/SafeHerBrandLink";
+import { clearAuthSession } from "@/lib/auth-session";
+import { useAuthSession } from "@/hooks/useAuthSession";
+import { toast } from "sonner";
 
 export default function Navigation() {
+  const router = useRouter();
   const [isOpen, setIsOpen] = useState(false);
+  const { user, isReady } = useAuthSession();
+
+  const handleLogout = () => {
+    clearAuthSession();
+    setIsOpen(false);
+    toast.success("Logged out successfully");
+    router.replace("/");
+  };
+
+  const homeHref = user ? "/dashboard" : "/";
 
   return (
     <nav className="fixed top-0 left-0 right-0 z-50 bg-card/85 backdrop-blur-lg border-b border-border">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="flex justify-between items-center h-16">
-          <Link href="/" className="flex items-center space-x-2">
-            <Shield className="w-8 h-8 text-purple-600" />
-            <span className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-              SafeHer
-            </span>
-          </Link>
+          <SafeHerBrandLink />
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center space-x-8">
-            <Link href="/" className="text-gray-700 hover:text-purple-600 transition-colors">
+            <Link href={homeHref} className="text-gray-700 hover:text-purple-600 transition-colors">
               Home
             </Link>
             <Link href="/resources" className="text-gray-700 hover:text-purple-600 transition-colors">
@@ -32,16 +43,31 @@ export default function Navigation() {
             <Link href="/about" className="text-gray-700 hover:text-purple-600 transition-colors">
               About
             </Link>
-            <Link href="/login">
-              <Button variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">
-                Login
-              </Button>
-            </Link>
-            <Link href="/signup">
-              <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
-                Sign Up
-              </Button>
-            </Link>
+            {user ? (
+              <>
+                <Link href="/settings/profile">
+                  <Button variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">
+                    Profile
+                  </Button>
+                </Link>
+                <Button variant="outline" onClick={handleLogout} className="border-border text-foreground">
+                  Logout
+                </Button>
+              </>
+            ) : isReady ? (
+              <>
+                <Link href="/login">
+                  <Button variant="outline" className="border-purple-600 text-purple-600 hover:bg-purple-50">
+                    Login
+                  </Button>
+                </Link>
+                <Link href="/signup">
+                  <Button className="bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-700 hover:to-pink-700">
+                    Sign Up
+                  </Button>
+                </Link>
+              </>
+            ) : null}
             <ThemeToggle />
           </div>
 
@@ -69,25 +95,40 @@ export default function Navigation() {
             className="md:hidden bg-card border-t border-border"
           >
             <div className="px-4 py-4 space-y-3">
-              <Link href="/" className="block py-2 text-gray-700 hover:text-purple-600">
+              <Link href={homeHref} onClick={() => setIsOpen(false)} className="block py-2 text-gray-700 hover:text-purple-600">
                 Home
               </Link>
-              <Link href="/resources" className="block py-2 text-gray-700 hover:text-purple-600">
+              <Link href="/resources" onClick={() => setIsOpen(false)} className="block py-2 text-gray-700 hover:text-purple-600">
                 Safety Resources
               </Link>
-              <Link href="/about" className="block py-2 text-gray-700 hover:text-purple-600">
+              <Link href="/about" onClick={() => setIsOpen(false)} className="block py-2 text-gray-700 hover:text-purple-600">
                 About
               </Link>
-              <Link href="/login" className="block">
-                <Button variant="outline" className="w-full border-purple-600 text-purple-600">
-                  Login
-                </Button>
-              </Link>
-              <Link href="/signup" className="block">
-                <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600">
-                  Sign Up
-                </Button>
-              </Link>
+              {user ? (
+                <>
+                  <Link href="/settings/profile" onClick={() => setIsOpen(false)} className="block">
+                    <Button variant="outline" className="w-full border-purple-600 text-purple-600">
+                      Profile
+                    </Button>
+                  </Link>
+                  <Button onClick={handleLogout} variant="outline" className="w-full border-border text-foreground">
+                    Logout
+                  </Button>
+                </>
+              ) : isReady ? (
+                <>
+                  <Link href="/login" onClick={() => setIsOpen(false)} className="block">
+                    <Button variant="outline" className="w-full border-purple-600 text-purple-600">
+                      Login
+                    </Button>
+                  </Link>
+                  <Link href="/signup" onClick={() => setIsOpen(false)} className="block">
+                    <Button className="w-full bg-gradient-to-r from-purple-600 to-pink-600">
+                      Sign Up
+                    </Button>
+                  </Link>
+                </>
+              ) : null}
             </div>
           </motion.div>
         )}

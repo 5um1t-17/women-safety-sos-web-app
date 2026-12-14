@@ -13,6 +13,8 @@ import MapComponent from "@/components/MapComponent";
 import EmergencyContacts from "@/components/EmergencyContacts";
 import RecentAlerts from "@/components/RecentAlerts";
 import ThemeToggle from "@/components/ThemeToggle";
+import SafeHerBrandLink from "@/components/SafeHerBrandLink";
+import { clearAuthSession, getAuthSessionUser } from "@/lib/auth-session";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -27,27 +29,19 @@ export default function DashboardPage() {
 
   useEffect(() => {
     // Get user from localStorage
-    const userData = localStorage.getItem("user");
-    
-    if (!userData) {
+    const parsedUser = getAuthSessionUser();
+
+    if (!parsedUser) {
       toast.error("Please login to access the dashboard");
       router.push("/login");
       return;
     }
 
-    try {
-      const parsedUser = JSON.parse(userData);
-      setUser(parsedUser);
-      setIsLoading(false);
-      
-      // Request permissions after user is authenticated
-      requestPermissions();
-    } catch (error) {
-      console.error("Error parsing user data:", error);
-      toast.error("Session error. Please login again.");
-      router.push("/login");
-      return;
-    }
+    setUser(parsedUser);
+    setIsLoading(false);
+
+    // Request permissions after user is authenticated.
+    requestPermissions();
   }, [router]);
 
   const requestPermissions = async () => {
@@ -108,7 +102,7 @@ export default function DashboardPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("user");
+    clearAuthSession();
     toast.success("Logged out successfully");
     router.push("/");
   };
@@ -130,12 +124,7 @@ export default function DashboardPage() {
       <header className="bg-white/80 backdrop-blur-lg border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center space-x-2">
-              <Shield className="w-8 h-8 text-purple-600" />
-              <span className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                SafeHer
-              </span>
-            </Link>
+            <SafeHerBrandLink />
             <div className="flex items-center gap-2 sm:gap-3">
               <div className="hidden md:block text-right">
                 <p className="text-sm font-semibold text-foreground">{user?.fullName || "Loading..."}</p>

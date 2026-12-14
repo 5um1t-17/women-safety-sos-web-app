@@ -6,11 +6,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Lock, ArrowRight, CheckCircle2 } from "lucide-react";
+import { Lock, ArrowRight, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import ThemeToggle from "@/components/ThemeToggle";
+import SafeHerBrandLink from "@/components/SafeHerBrandLink";
 
 // Regular expressions for validation
 const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&#])[A-Za-z\d@$!%*?&#]{8,}$/;
@@ -122,12 +123,7 @@ function ResetPasswordForm() {
         transition={{ duration: 0.6 }}
         className="w-full max-w-md"
       >
-        <Link href="/" className="flex items-center justify-center space-x-2 mb-8">
-          <Shield className="w-10 h-10 text-purple-600" />
-          <span className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-            SafeHer
-          </span>
-        </Link>
+        <SafeHerBrandLink className="flex items-center justify-center space-x-2 mb-8" iconClassName="w-10 h-10 text-purple-600" labelClassName="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent" />
 
         <Card className="p-8 shadow-2xl border-2 border-purple-100">
           {!passwordReset ? (

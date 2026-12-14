@@ -3,8 +3,9 @@
 import { motion } from "framer-motion";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Shield, Heart, Users, Target, Zap, Lock } from "lucide-react";
+import { Heart, Users, Target, Zap, Lock } from "lucide-react";
 import Link from "next/link";
+import SafeHerBrandLink from "@/components/SafeHerBrandLink";
 
 export default function AboutPage() {
   return (
@@ -13,12 +14,7 @@ export default function AboutPage() {
       <header className="bg-white/80 backdrop-blur-lg border-b border-purple-100">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
           <div className="flex items-center justify-between">
-            <Link href="/" className="flex items-center space-x-2">
-              <Shield className="w-8 h-8 text-purple-600" />
-              <span className="text-2xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-                SafeHer
-              </span>
-            </Link>
+            <SafeHerBrandLink />
             <div className="flex items-center space-x-4">
               <Link href="/resources">
                 <Button variant="outline" className="border-purple-600 text-purple-600">

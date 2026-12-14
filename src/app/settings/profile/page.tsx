@@ -10,6 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import ThemeToggle from "@/components/ThemeToggle";
+import { clearAuthSession, getAuthSessionUser, saveAuthSessionUser } from "@/lib/auth-session";
 
 interface ProfileForm {
   fullName: string;
@@ -32,40 +33,43 @@ export default function ProfileSettingsPage() {
   const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    const savedUser = localStorage.getItem("user");
-    if (!savedUser) {
+    const user = getAuthSessionUser();
+    if (!user) {
       router.replace("/login");
       return;
     }
 
-    try {
-      const user = JSON.parse(savedUser);
-      if (!user.id) throw new Error("User profile is missing an ID");
-      setUserId(user.id);
-      fetch(`/api/user/profile?id=${encodeURIComponent(user.id)}`)
-        .then(async (response) => {
-          const data = await response.json();
-          if (!response.ok) throw new Error(data.error || "Could not load your profile");
-          const profile = data.user;
-          setForm((current) => ({
-            ...current,
-            fullName: profile.fullName || "",
-            email: profile.email || "",
-            phone: profile.phone || "",
-          }));
-          setCreatedAt(profile.createdAt || null);
-          localStorage.setItem("user", JSON.stringify(profile));
-        })
-        .catch((error: Error) => {
-          setLoadError(error.message);
-          toast.error(error.message);
-          if (error.message.includes("not found")) router.replace("/login");
-        })
-        .finally(() => setIsLoading(false));
-    } catch {
-      localStorage.removeItem("user");
+    const profileId = Number(user.id);
+    if (!Number.isSafeInteger(profileId) || profileId <= 0) {
+      clearAuthSession();
       router.replace("/login");
+      return;
     }
+
+    setUserId(profileId);
+    fetch(`/api/user/profile?id=${encodeURIComponent(profileId)}`)
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not load your profile");
+        const profile = data.user;
+        setForm((current) => ({
+          ...current,
+          fullName: profile.fullName || "",
+          email: profile.email || "",
+          phone: profile.phone || "",
+        }));
+        setCreatedAt(profile.createdAt || null);
+        saveAuthSessionUser(profile);
+      })
+      .catch((error: Error) => {
+        setLoadError(error.message);
+        toast.error(error.message);
+        if (error.message.includes("not found")) {
+          clearAuthSession();
+          router.replace("/login");
+        }
+      })
+      .finally(() => setIsLoading(false));
   }, [router]);
 
   const updateField = (field: keyof ProfileForm, value: string) => {
@@ -94,7 +98,7 @@ export default function ProfileSettingsPage() {
       });
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not save your profile");
-      localStorage.setItem("user", JSON.stringify(data.user));
+      saveAuthSessionUser(data.user);
       setForm((current) => ({ ...current, currentPassword: "", newPassword: "", confirmNewPassword: "" }));
       toast.success("Profile settings saved");
     } catch (error) {

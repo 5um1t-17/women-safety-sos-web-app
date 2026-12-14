@@ -1,16 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Shield, Mail, Lock, ArrowRight } from "lucide-react";
+import { Mail, Lock, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import ThemeToggle from "@/components/ThemeToggle";
+import SafeHerBrandLink from "@/components/SafeHerBrandLink";
+import { getAuthSessionUser, saveAuthSessionUser } from "@/lib/auth-session";
 
 // Regular expressions for validation
 const emailRegex = /^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,6}$/;
@@ -26,6 +28,10 @@ export default function LoginPage() {
     email: "",
     password: "",
   });
+
+  useEffect(() => {
+    if (getAuthSessionUser()) router.replace("/dashboard");
+  }, [router]);
 
   const validateField = (name: string, value: string) => {
     let error = "";
@@ -71,7 +77,7 @@ export default function LoginPage() {
 
       if (response.ok) {
         // Store user data in localStorage
-        localStorage.setItem("user", JSON.stringify(data.user));
+        saveAuthSessionUser(data.user);
         toast.success("Login successful! Welcome back.");
         router.push("/dashboard");
       } else {
@@ -94,12 +100,7 @@ export default function LoginPage() {
         transition={{ duration: 0.6 }}
         className="w-full max-w-md"
       >
-        <Link href="/" className="flex items-center justify-center space-x-2 mb-8">
-          <Shield className="w-10 h-10 text-purple-600" />
-          <span className="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent">
-            SafeHer
-          </span>
-        </Link>
+        <SafeHerBrandLink className="flex items-center justify-center space-x-2 mb-8" iconClassName="w-10 h-10 text-purple-600" labelClassName="text-3xl font-bold bg-gradient-to-r from-purple-600 to-pink-600 bg-clip-text text-transparent" />
 
         <Card className="p-8 shadow-2xl border-2 border-purple-100">
           <div className="text-center mb-8">
