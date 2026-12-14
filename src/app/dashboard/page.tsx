@@ -193,7 +193,7 @@ export default function DashboardPage() {
                     <div className="flex items-center text-xs">
                       <Camera className="w-4 h-4 mr-2" />
                       <span className={permissionsGranted.camera ? "text-green-700" : "text-amber-800"}>
-                        Camera: {permissionsGranted.camera ? "✓ Granted" : "⚠ Required for photo evidence"}
+                        Camera: {permissionsGranted.camera ? "✓ Granted (photo captured only when SOS is triggered)" : "⚠ Needed to attach a photo to SOS emails"}
                       </span>
                     </div>
                   </div>

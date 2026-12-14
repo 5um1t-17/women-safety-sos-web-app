@@ -24,6 +24,52 @@ interface EmailNotificationSummary {
   accepted: number;
   failed: number;
   skipped: number;
+  photoCount?: number;
+}
+
+async function captureSosPhoto(): Promise<File | null> {
+  if (!navigator.mediaDevices?.getUserMedia) return null;
+
+  let stream: MediaStream | null = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: "environment" },
+        width: { ideal: 1280 },
+        height: { ideal: 720 },
+      },
+    });
+
+    const video = document.createElement("video");
+    video.muted = true;
+    video.playsInline = true;
+    video.srcObject = stream;
+    await new Promise<void>((resolve, reject) => {
+      video.onloadedmetadata = () => resolve();
+      video.onerror = () => reject(new Error("Camera could not be started"));
+    });
+    await video.play();
+
+    const scale = Math.min(1, 1280 / video.videoWidth);
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(video.videoWidth * scale);
+    canvas.height = Math.round(video.videoHeight * scale);
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    const photo = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", 0.78),
+    );
+    if (!photo) return null;
+    return new File([photo], `safeher-sos-${Date.now()}.jpg`, { type: "image/jpeg" });
+  } catch (error) {
+    console.warn("SOS camera photo could not be captured:", error);
+    return null;
+  } finally {
+    stream?.getTracks().forEach((track) => track.stop());
+  }
 }
 
 export default function SOSButton({ userId, location }: SOSButtonProps) {
@@ -69,18 +115,20 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
     }
 
     try {
-      // Send SOS alert to backend
+      // Take one camera photo after the user explicitly holds the SOS button.
+      const photo = await captureSosPhoto();
+      const formData = new FormData();
+      formData.append("alert", new Blob([JSON.stringify({
+        userId,
+        latitude: location.lat,
+        longitude: location.lng,
+        alertMessage: "Emergency SOS Alert - Immediate assistance needed!",
+      })], { type: "application/json" }));
+      if (photo) formData.append("images", photo, photo.name);
+
       const response = await fetch("/api/sos/alert", {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          userId,
-          latitude: location.lat,
-          longitude: location.lng,
-          alertMessage: "Emergency SOS Alert - Immediate assistance needed!",
-        }),
+        body: formData,
       });
 
       const data = await response.json();
@@ -104,6 +152,7 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
         } else {
           toast.success("SOS alert and location saved.");
         }
+        if (!photo) toast.message("No camera photo was captured; the SOS alert was still sent.");
       } else {
         throw new Error("Failed to send SOS alert");
       }
@@ -186,12 +235,15 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
               <p className="text-gray-700">
                 Your SOS alert and location have been saved.
                 {emailSummary?.accepted
-                  ? ` The email provider accepted the alert for ${emailSummary.accepted} of ${emailSummary.totalContacts} emergency contact(s). Check the recipient's spam folder or Brevo's Transactional Logs for delivery status.`
+                  ? ` The email provider accepted the alert for ${emailSummary.accepted} of ${emailSummary.totalContacts} emergency contact(s). Check the recipient's spam folder or the provider's logs for delivery status.`
                   : emailSummary?.configured === false
                     ? " Email notifications are not configured, so no email was sent."
                     : emailSummary?.failed
                       ? ` Email provider rejected the alert for ${emailSummary.failed} contact(s). Check the backend logs and provider settings.`
-                      : " No emergency contact emails were available to notify."}
+                  : " No emergency contact emails were available to notify."}
+                {emailSummary?.photoCount
+                  ? ` ${emailSummary.photoCount} camera photo(s) were attached to the email.`
+                  : " No photo was attached to this alert."}
               </p>
               <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-2">
                 <p className="text-sm font-semibold text-green-900">Alert details:</p>
