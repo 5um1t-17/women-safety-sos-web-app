@@ -1,31 +1,47 @@
-# SafeHer — Women’s Safety SOS Platform
+# SafeHer — Women’s Safety SOS Web Application
 
-SafeHer is a full-stack portfolio project with a Java Spring Boot REST API, a Next.js web interface, and a Supabase PostgreSQL database. It supports account registration with immediate sign-in, login, editable profile settings, emergency contacts, location-tagged SOS alert history, and password reset flows. SOS emails include alert details, a Google Maps link, and camera photos captured when the user activates SOS.
+SafeHer is a Java full-stack web application for sending SOS alerts to a user’s trusted emergency contacts. It combines a Spring Boot REST API, a Next.js frontend, and a Supabase-hosted PostgreSQL database. This is a student portfolio project and learning project.
 
-## Tech stack
+## Features
 
-- **Backend:** Java 21, Spring Boot 4.2, Spring MVC, Spring Data JPA, Bean Validation
-- **Frontend:** Next.js 16, React 19, TypeScript, Tailwind CSS
-- **Database:** Supabase PostgreSQL with Flyway schema migrations
-- **Build tools:** Maven for the backend, npm for the frontend
+- User registration, login, password recovery, and profile settings
+- Emergency contact management
+- SOS alert history with saved latitude and longitude
+- SOS email notifications with a Google Maps location link
+- Up to 10 camera photos attached to an SOS email
+- Light and dark appearance modes
+- Safety resources and quick links to emergency services
 
-## Project structure
+## Technology
+
+| Layer | Technologies |
+| --- | --- |
+| Frontend | Next.js 16, React 19, TypeScript, Tailwind CSS |
+| Backend | Java 21, Spring Boot 4, Spring MVC, Spring Data JPA, Spring Security, Bean Validation |
+| Database | Supabase PostgreSQL, Flyway migrations |
+| Email | Gmail API over HTTPS, Brevo API fallback, optional SMTP for local development |
+| Build | npm and Maven |
+
+## Repository layout
 
 ```text
 backend/
-  src/main/java/com/safeher/api/
-    alert/       SOS alert controller, entity, repository
-    config/      CORS, security and API error handling
-    contact/     Emergency contact controller, entity, repository
-    user/        Authentication, profiles and user entity
-  src/main/resources/
-    db/migration/  Versioned PostgreSQL migrations
-    application.yml
+├── pom.xml
+└── src/main/
+    ├── java/com/safeher/api/
+    │   ├── alert/       SOS alert endpoints, persistence, and email notifications
+    │   ├── config/      CORS, security, and API error handling
+    │   ├── contact/     Emergency contact endpoints and persistence
+    │   ├── mail/        Gmail API, Brevo, and SMTP mail delivery
+    │   └── user/        Authentication, profile, and user persistence
+    └── resources/
+        ├── db/migration/ PostgreSQL schema migrations
+        └── application.yml
 src/
-  app/           Next.js pages and styles
-  components/    UI and application components
-  hooks/         Shared React hooks
-  lib/           Shared frontend utilities
+├── app/                 Next.js routes and global styles
+├── components/          Page and reusable UI components
+├── hooks/               Shared React hooks
+└── lib/                 Frontend utilities
 ```
 
 ## Requirements
@@ -33,52 +49,105 @@ src/
 - Java 21 or newer
 - Maven 3.6.3 or newer
 - Node.js 20.9 or newer and npm
-- A Supabase project with a PostgreSQL database
+- A Supabase project
 
-## Configure Supabase
+## Local setup
 
-1. Create a Supabase project and open **Project Settings → Database → Connection string**.
-2. Choose the session pooler connection and copy its host, database, username, and password into `.env` using the variables in `.env.example`.
-3. Run the backend once. Flyway applies `backend/src/main/resources/db/migration/V1__create_safeher_tables.sql` to the connected database.
-4. Choose an email provider and configure its environment variables in `.env`. Gmail API sending can use your Gmail address as the sender; Brevo works best with a verified custom-domain sender. Add the Google Maps API key if map tiles are needed.
+1. Clone the repository and create a local environment file:
 
-Keep `.env` private. The example file contains placeholders only; never commit database passwords, API keys, or mail credentials.
+   ```powershell
+   Copy-Item .env.example .env
+   ```
 
-## Run locally
+   On macOS or Linux, use `cp .env.example .env`.
 
-Copy `.env.example` to `.env`, then open two terminals:
+2. In Supabase, create a project and open **Project Settings → Database → Connection string**. Use the session pooler details and fill in `SUPABASE_DB_URL`, `SUPABASE_DB_USERNAME`, and `SUPABASE_DB_PASSWORD` in `.env`. The URL should be a JDBC URL, for example `jdbc:postgresql://<pooler-host>:5432/postgres?sslmode=require`.
+
+3. Install frontend packages:
+
+   ```bash
+   npm install
+   ```
+
+4. Start the backend and frontend in separate terminals from the repository root:
+
+   ```bash
+   npm run backend:run
+   ```
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open <http://localhost:3000>. The Next.js `/api/*` rewrite forwards requests to `http://localhost:8080` by default. Set `BACKEND_API_URL` if the backend runs at a different address.
+
+Flyway creates the application tables from the versioned SQL migration on backend startup. The Supabase database password, mail credentials, and API keys belong only in `.env` locally or in your hosting provider’s secret variables. Never commit a populated `.env` file.
+
+## Environment variables
+
+See [.env.example](.env.example) for placeholders and local defaults.
+
+| Variable | Purpose |
+| --- | --- |
+| `SUPABASE_DB_URL` | Supabase PostgreSQL JDBC URL |
+| `SUPABASE_DB_USERNAME` | Supabase database user |
+| `SUPABASE_DB_PASSWORD` | Supabase database password |
+| `BACKEND_API_URL` | Backend base URL used by the Next.js API rewrite |
+| `FRONTEND_ORIGIN` | Allowed frontend origin for backend CORS |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | Optional browser key for Google Maps features |
+| `EMAIL_USER` | Sender mailbox; for Gmail API, this must be the authorized Gmail account |
+| `GMAIL_CLIENT_ID` | Google OAuth client ID |
+| `GMAIL_CLIENT_SECRET` | Google OAuth client secret |
+| `GMAIL_REFRESH_TOKEN` | Refresh token authorized for the `gmail.send` scope |
+| `BREVO_API_KEY` | Optional Brevo HTTPS API fallback |
+| `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_PASSWORD` | Optional SMTP configuration for local development or a host that permits SMTP |
+| `EMAIL_SMTP_AUTH`, `EMAIL_SMTP_STARTTLS` | Optional SMTP connection settings |
+
+When `EMAIL_USER` and all three `GMAIL_*` values are set, the backend sends through the Gmail API. If these values are incomplete, it can use the configured Brevo API or SMTP provider. A Gmail OAuth app in external **Testing** mode may have refresh tokens expire after seven days. Keep every credential private; only add production values to Railway’s backend service variables.
+
+## Deployment overview
+
+The repository contains both applications. Deploy the Spring Boot API as a Railway service and the Next.js frontend as a Vercel project.
+
+### Railway backend
+
+- Connect the GitHub repository and build from the repository root.
+- Build command: `mvn -f backend/pom.xml -DskipTests package`
+- Configure the Supabase, email, and `FRONTEND_ORIGIN` variables from the table above in the Railway backend service.
+- Railway supplies `PORT`; Spring Boot is configured to use it.
+
+### Vercel frontend
+
+- Import the same GitHub repository as a Next.js project.
+- Set `BACKEND_API_URL` to the public HTTPS URL of the Railway backend.
+- Add `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` only if Google Maps features are required.
+
+After configuring or changing environment variables, redeploy the relevant service. Do not place backend secrets in Vercel’s `NEXT_PUBLIC_*` variables or in source control.
+
+## API overview
+
+| Method | Route | Description |
+| --- | --- | --- |
+| `POST` | `/api/auth/signup` | Register a user and optional emergency contacts |
+| `POST` | `/api/auth/login` | Sign in |
+| `POST` | `/api/auth/forgot-password` | Request password reset |
+| `POST` | `/api/auth/reset-password` | Reset a password |
+| `GET`, `PATCH` | `/api/user/profile?id={userId}` | Read or update a profile |
+| `GET`, `POST`, `PUT`, `DELETE` | `/api/emergency-contacts` | Manage emergency contacts |
+| `POST` | `/api/sos/alert` | Save an SOS alert and notify contacts |
+| `GET` | `/api/sos/alerts?userId={userId}` | List a user’s SOS history |
+| `PUT` | `/api/sos/alerts/resolve?id={alertId}` | Resolve an alert |
+
+## Useful commands
 
 ```bash
-# Terminal 1: Java REST API
-npm run backend:run
-
-# Terminal 2: Next.js frontend
-npm install
-npm run dev
+npm run dev             # Start the Next.js development server
+npm run build           # Build the frontend
+npm run lint            # Run ESLint
+npm run backend:run      # Start Spring Boot through Maven
+npm run backend:build    # Package the Spring Boot backend
 ```
 
-Open <http://localhost:3000>. Next.js forwards `/api/*` requests to the Java API at `http://localhost:8080` by default. Set `BACKEND_API_URL` when the API runs elsewhere.
+## Project limitations
 
-For Railway Trial/Free/Hobby, use an HTTPS mail API because outbound SMTP is restricted. To send from a Gmail account, set `EMAIL_USER` to that Gmail address and provide `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` for a Google OAuth client authorized with the `gmail.send` scope. When these Gmail API values are present, the backend uses Gmail API first, so the message is sent by that Gmail mailbox. If Google Auth Platform is left in **Testing** for an external app, Google expires refresh tokens after seven days; publish the app or reauthorize when needed. Google may also show an unverified-app warning for a personal project. Keep these credentials private and configure them in Railway Variables, not in GitHub. Alternatively, Brevo can send through its HTTPS API with `BREVO_API_KEY` and a verified sender; Brevo recommends a custom domain for the From address, since Gmail addresses may be rewritten or filtered. An SMTP fallback remains available for local development or hosts that permit SMTP egress; configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SMTP_AUTH`, and `EMAIL_SMTP_STARTTLS`. Without a configured provider, SOS alerts are saved but email notifications are marked as not configured.
-
-## API routes
-
-- `POST /api/auth/signup` and `POST /api/auth/login`
-- `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
-- `GET /api/user/profile?id={userId}`
-- `PATCH /api/user/profile?id={userId}` (requires the current password; may also change the password)
-- `GET`, `POST`, `PUT`, `DELETE /api/emergency-contacts`
-- `POST /api/sos/alert`
-- `GET /api/sos/alerts?userId={userId}`
-- `PUT /api/sos/alerts/resolve?id={alertId}`
-
-## Build
-
-```bash
-npm run backend:build
-npm run build
-```
-
-## Learning project notes
-
-Passwords are stored as BCrypt hashes. The current UI keeps the signed-in user in browser storage, and the API currently permits unauthenticated requests for demonstration. Add server-side sessions or token authentication and verify record ownership before deploying this application for real users. SMS delivery is not implemented. When the user holds the SOS button, the browser attempts to capture 10 camera photos at 80 ms intervals and includes them with the SOS request; the backend attaches the photos to each configured emergency-contact email. Camera permission or capture failure does not block the SOS alert. The coordinates and alert history are persisted in Supabase; photos are attached to email but are not stored in the database.
+This project is intended for learning and demonstration. It is not a replacement for emergency services. The current authentication flow stores the signed-in user in browser storage, and the API does not yet enforce authenticated ownership on every operation. Add server-side authentication and authorization, validate ownership for every record, and review privacy and reliability requirements before real-world use. SMS delivery is not implemented. SOS photos are attached to notification emails but are not stored in the database; camera capture depends on browser support and user permission.
