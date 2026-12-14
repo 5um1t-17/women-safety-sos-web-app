@@ -27,7 +27,7 @@ public class SosEmailNotificationService {
     public Map<String, Object> sendAlert(SosAlert alert, List<EmergencyContact> contacts) {
         boolean configured = mailDelivery.isConfigured();
         List<Map<String, String>> results = new ArrayList<>();
-        int sent = 0;
+        int accepted = 0;
         int failed = 0;
         int skipped = 0;
 
@@ -40,8 +40,8 @@ public class SosEmailNotificationService {
                 try {
                     mailDelivery.send(contact.getEmail(), contact.getContactName(),
                             buildSubject(alert), buildText(alert, contact));
-                    status = "sent";
-                    sent++;
+                    status = "accepted";
+                    accepted++;
                 } catch (RuntimeException exception) {
                     status = "failed";
                     failed++;
@@ -59,7 +59,7 @@ public class SosEmailNotificationService {
         Map<String, Object> summary = new LinkedHashMap<>();
         summary.put("configured", configured);
         summary.put("totalContacts", contacts.size());
-        summary.put("sent", sent);
+        summary.put("accepted", accepted);
         summary.put("failed", failed);
         summary.put("skipped", skipped);
         summary.put("results", results);

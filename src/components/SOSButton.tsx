@@ -21,7 +21,7 @@ interface SOSButtonProps {
 interface EmailNotificationSummary {
   configured: boolean;
   totalContacts: number;
-  sent: number;
+  accepted: number;
   failed: number;
   skipped: number;
 }
@@ -95,8 +95,8 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
           clearInterval(progressRef.current);
         }
         
-        if (data.emailNotifications?.sent > 0) {
-          toast.success(`SOS saved. Email sent to ${data.emailNotifications.sent} emergency contact(s).`);
+        if (data.emailNotifications?.accepted > 0) {
+          toast.success(`SOS saved. The email provider accepted the alert for ${data.emailNotifications.accepted} contact(s).`);
         } else if (data.emailNotifications?.configured === false) {
           toast.message("SOS saved, but email alerts are not configured yet.");
         } else if (data.emailNotifications?.failed > 0) {
@@ -185,12 +185,12 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
             <DialogDescription className="space-y-4 pt-4">
               <p className="text-gray-700">
                 Your SOS alert and location have been saved.
-                {emailSummary?.sent
-                  ? ` Email sent to ${emailSummary.sent} of ${emailSummary.totalContacts} emergency contact(s).`
+                {emailSummary?.accepted
+                  ? ` The email provider accepted the alert for ${emailSummary.accepted} of ${emailSummary.totalContacts} emergency contact(s). Check the recipient's spam folder or Brevo's Transactional Logs for delivery status.`
                   : emailSummary?.configured === false
                     ? " Email notifications are not configured, so no email was sent."
                     : emailSummary?.failed
-                      ? ` Email delivery failed for ${emailSummary.failed} contact(s).${emailSummary.sent ? ` ${emailSummary.sent} email(s) were sent.` : ""}`
+                      ? ` Email provider rejected the alert for ${emailSummary.failed} contact(s). Check the backend logs and provider settings.`
                       : " No emergency contact emails were available to notify."}
               </p>
               <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-2">
