@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { AlertCircle, MapPin, Phone, Shield, Clock, CheckCircle, LogOut, Camera, MapPinned, UserRound } from "lucide-react";
+import { AlertCircle, MapPin, Phone, Shield, Clock, CheckCircle, LogOut, Camera, MapPinned, UserRound, BookOpen } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -121,36 +121,44 @@ export default function DashboardPage() {
   return (
     <div className="min-h-screen bg-gradient-to-br from-pink-50 via-purple-50 to-blue-50">
       {/* Header */}
-      <header className="bg-white/80 backdrop-blur-lg border-b border-purple-100">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4">
-          <div className="flex items-center justify-between">
-            <SafeHerBrandLink />
-            <div className="flex items-center gap-2 sm:gap-3">
-              <div className="hidden md:block text-right">
-                <p className="text-sm font-semibold text-foreground">{user?.fullName || "Loading..."}</p>
-                <p className="text-xs text-muted-foreground">{user?.email || ""}</p>
-              </div>
-              <ThemeToggle />
-              <Link href="/settings/profile">
-                <Button variant="outline" className="border-border text-foreground">
-                  <UserRound className="mr-2 size-4" /> <span className="hidden sm:inline">Profile</span>
-                </Button>
-              </Link>
-              <Link href="/resources">
-                <Button variant="outline" className="border-purple-600 text-purple-600">
-                  <span className="hidden sm:inline">Safety Resources</span>
-                  <span className="sm:hidden">Help</span>
-                </Button>
-              </Link>
-              <Button
-                variant="outline"
-                onClick={handleLogout}
-                className="border-red-500 text-red-500 hover:bg-red-50"
-              >
-                <LogOut className="w-4 h-4 mr-2" />
-                <span className="hidden sm:inline">Logout</span>
-              </Button>
+      <header className="border-b border-border bg-card/85 backdrop-blur-lg">
+        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-3 sm:px-6 lg:flex-row lg:items-center lg:justify-between lg:gap-6 lg:px-8 lg:py-4">
+          <div className="flex min-w-0 items-center justify-between gap-4">
+            <SafeHerBrandLink className="shrink-0 flex items-center space-x-2" />
+            <div className="min-w-0 max-w-[58vw] text-right lg:hidden">
+              <p className="truncate text-sm font-semibold text-foreground">{user?.fullName || "Loading..."}</p>
+              <p className="truncate text-xs text-muted-foreground">{user?.email || ""}</p>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-2 sm:justify-end sm:gap-3">
+            <div className="hidden min-w-0 text-right lg:block lg:max-w-44">
+              <p className="truncate text-sm font-semibold text-foreground">{user?.fullName || "Loading..."}</p>
+              <p className="truncate text-xs text-muted-foreground">{user?.email || ""}</p>
+            </div>
+            <ThemeToggle className="shrink-0" />
+            <Link href="/settings/profile" aria-label="Profile settings" className="shrink-0">
+              <Button variant="outline" className="h-9 px-2.5 text-foreground lg:px-3">
+                <UserRound className="size-4" />
+                <span className="hidden lg:inline">Profile</span>
+              </Button>
+            </Link>
+            <Link href="/resources" aria-label="Safety resources" className="shrink-0">
+              <Button variant="outline" className="h-9 border-primary/50 px-2.5 text-primary lg:px-3">
+                <BookOpen className="size-4 lg:hidden" />
+                <span className="lg:hidden">Help</span>
+                <span className="hidden lg:inline">Safety Resources</span>
+              </Button>
+            </Link>
+            <Button
+              variant="outline"
+              onClick={handleLogout}
+              aria-label="Log out"
+              className="h-9 shrink-0 border-red-500/50 px-2.5 text-red-600 hover:bg-red-50 lg:px-3"
+            >
+              <LogOut className="size-4" />
+              <span className="hidden lg:inline">Logout</span>
+            </Button>
           </div>
         </div>
       </header>
