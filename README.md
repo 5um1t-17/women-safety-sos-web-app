@@ -1,6 +1,6 @@
 # SafeHer — Women’s Safety SOS Platform
 
-SafeHer is a full-stack portfolio project with a Java Spring Boot REST API, a Next.js web interface, and a Supabase PostgreSQL database. It supports account registration with immediate sign-in, login, emergency contacts, location-tagged SOS alert history, and password reset flows. When SMTP is configured, SOS alerts email the user's registered emergency contacts with the alert time and a map link.
+SafeHer is a full-stack portfolio project with a Java Spring Boot REST API, a Next.js web interface, and a Supabase PostgreSQL database. It supports account registration with immediate sign-in, login, editable profile settings, emergency contacts, location-tagged SOS alert history, and password reset flows. SOS emails include alert details, a Google Maps link, and camera photos captured when the user activates SOS.
 
 ## Tech stack
 
@@ -66,6 +66,7 @@ For Railway Trial/Free/Hobby, use an HTTPS mail API because outbound SMTP is res
 - `POST /api/auth/signup` and `POST /api/auth/login`
 - `POST /api/auth/forgot-password` and `POST /api/auth/reset-password`
 - `GET /api/user/profile?id={userId}`
+- `PATCH /api/user/profile?id={userId}` (requires the current password; may also change the password)
 - `GET`, `POST`, `PUT`, `DELETE /api/emergency-contacts`
 - `POST /api/sos/alert`
 - `GET /api/sos/alerts?userId={userId}`

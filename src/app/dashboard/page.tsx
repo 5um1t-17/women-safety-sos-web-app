@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { AlertCircle, MapPin, Phone, Shield, Clock, CheckCircle, LogOut, Camera, MapPinned } from "lucide-react";
+import { AlertCircle, MapPin, Phone, Shield, Clock, CheckCircle, LogOut, Camera, MapPinned, UserRound } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import SOSButton from "@/components/SOSButton";
 import MapComponent from "@/components/MapComponent";
 import EmergencyContacts from "@/components/EmergencyContacts";
 import RecentAlerts from "@/components/RecentAlerts";
+import ThemeToggle from "@/components/ThemeToggle";
 
 export default function DashboardPage() {
   const router = useRouter();
@@ -135,14 +136,21 @@ export default function DashboardPage() {
                 SafeHer
               </span>
             </Link>
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center gap-2 sm:gap-3">
               <div className="hidden md:block text-right">
-                <p className="text-sm font-semibold text-gray-900">{user?.fullName || "Loading..."}</p>
-                <p className="text-xs text-gray-600">{user?.email || ""}</p>
+                <p className="text-sm font-semibold text-foreground">{user?.fullName || "Loading..."}</p>
+                <p className="text-xs text-muted-foreground">{user?.email || ""}</p>
               </div>
+              <ThemeToggle />
+              <Link href="/settings/profile">
+                <Button variant="outline" className="border-border text-foreground">
+                  <UserRound className="mr-2 size-4" /> <span className="hidden sm:inline">Profile</span>
+                </Button>
+              </Link>
               <Link href="/resources">
                 <Button variant="outline" className="border-purple-600 text-purple-600">
-                  Safety Resources
+                  <span className="hidden sm:inline">Safety Resources</span>
+                  <span className="sm:hidden">Help</span>
                 </Button>
               </Link>
               <Button
@@ -151,7 +159,7 @@ export default function DashboardPage() {
                 className="border-red-500 text-red-500 hover:bg-red-50"
               >
                 <LogOut className="w-4 h-4 mr-2" />
-                Logout
+                <span className="hidden sm:inline">Logout</span>
               </Button>
             </div>
           </div>
