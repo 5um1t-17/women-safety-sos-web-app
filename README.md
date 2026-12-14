@@ -40,7 +40,7 @@ src/
 1. Create a Supabase project and open **Project Settings → Database → Connection string**.
 2. Choose the session pooler connection and copy its host, database, username, and password into `.env` using the variables in `.env.example`.
 3. Run the backend once. Flyway applies `backend/src/main/resources/db/migration/V1__create_safeher_tables.sql` to the connected database.
-4. Add a Brevo API key and verified sender address in `.env` to enable password reset and SOS email delivery. Add the Google Maps API key if map tiles are needed.
+4. Choose an email provider and configure its environment variables in `.env`. Gmail API sending can use your Gmail address as the sender; Brevo works best with a verified custom-domain sender. Add the Google Maps API key if map tiles are needed.
 
 Keep `.env` private. The example file contains placeholders only; never commit database passwords, API keys, or mail credentials.
 
@@ -59,7 +59,7 @@ npm run dev
 
 Open <http://localhost:3000>. Next.js forwards `/api/*` requests to the Java API at `http://localhost:8080` by default. Set `BACKEND_API_URL` when the API runs elsewhere.
 
-To enable email on Railway Trial/Free/Hobby, set `BREVO_API_KEY` and `EMAIL_USER` to a sender address registered and verified in Brevo. The app sends through Brevo's HTTPS API, which works on plans where outbound SMTP is disabled. An SMTP fallback is available for local development or hosts that permit SMTP egress; configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SMTP_AUTH`, and `EMAIL_SMTP_STARTTLS`. Without a configured provider, SOS alerts are saved but email notifications are marked as not configured.
+For Railway Trial/Free/Hobby, use an HTTPS mail API because outbound SMTP is restricted. To send from a Gmail account, set `EMAIL_USER` to that Gmail address and provide `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET`, and `GMAIL_REFRESH_TOKEN` for a Google OAuth client authorized with the `gmail.send` scope. When these Gmail API values are present, the backend uses Gmail API first, so the message is sent by that Gmail mailbox. If Google Auth Platform is left in **Testing** for an external app, Google expires refresh tokens after seven days; publish the app or reauthorize when needed. Google may also show an unverified-app warning for a personal project. Keep these credentials private and configure them in Railway Variables, not in GitHub. Alternatively, Brevo can send through its HTTPS API with `BREVO_API_KEY` and a verified sender; Brevo recommends a custom domain for the From address, since Gmail addresses may be rewritten or filtered. An SMTP fallback remains available for local development or hosts that permit SMTP egress; configure `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASSWORD`, `EMAIL_SMTP_AUTH`, and `EMAIL_SMTP_STARTTLS`. Without a configured provider, SOS alerts are saved but email notifications are marked as not configured.
 
 ## API routes
 

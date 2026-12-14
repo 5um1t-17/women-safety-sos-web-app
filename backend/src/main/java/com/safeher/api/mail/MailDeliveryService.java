@@ -7,6 +7,16 @@ import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+
+import jakarta.mail.Session;
+import jakarta.mail.internet.InternetAddress;
+import jakarta.mail.internet.MimeMessage;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+import java.util.Properties;
 
 import java.util.List;
 import java.util.Map;
@@ -17,21 +27,40 @@ public class MailDeliveryService {
     private final ObjectProvider<JavaMailSender> smtpSenderProvider;
     private final String brevoApiKey;
     private final String senderEmail;
+    private final String gmailClientId;
+    private final String gmailClientSecret;
+    private final String gmailRefreshToken;
+    private final RestClient googleOAuthClient;
+    private final RestClient gmailClient;
 
     public MailDeliveryService(ObjectProvider<JavaMailSender> smtpSenderProvider,
                                @Value("${BREVO_API_KEY:}") String brevoApiKey,
-                               @Value("${EMAIL_USER:}") String senderEmail) {
+                               @Value("${EMAIL_USER:}") String senderEmail,
+                               @Value("${GMAIL_CLIENT_ID:}") String gmailClientId,
+                               @Value("${GMAIL_CLIENT_SECRET:}") String gmailClientSecret,
+                               @Value("${GMAIL_REFRESH_TOKEN:}") String gmailRefreshToken) {
         this.brevoClient = RestClient.builder().baseUrl("https://api.brevo.com/v3").build();
+        this.googleOAuthClient = RestClient.builder().baseUrl("https://oauth2.googleapis.com").build();
+        this.gmailClient = RestClient.builder().baseUrl("https://gmail.googleapis.com/gmail/v1").build();
         this.smtpSenderProvider = smtpSenderProvider;
         this.brevoApiKey = brevoApiKey;
         this.senderEmail = senderEmail;
+        this.gmailClientId = gmailClientId;
+        this.gmailClientSecret = gmailClientSecret;
+        this.gmailRefreshToken = gmailRefreshToken;
     }
 
     public boolean isConfigured() {
-        return !senderEmail.isBlank() && (!brevoApiKey.isBlank() || smtpSenderProvider.getIfAvailable() != null);
+        return isGmailConfigured() || (!senderEmail.isBlank()
+                && (!brevoApiKey.isBlank() || smtpSenderProvider.getIfAvailable() != null));
     }
 
     public void send(String recipientEmail, String recipientName, String subject, String text) {
+        if (isGmailConfigured()) {
+            sendWithGmailApi(recipientEmail, recipientName, subject, text);
+            return;
+        }
+
         if (!senderEmail.isBlank() && !brevoApiKey.isBlank()) {
             sendWithBrevo(recipientEmail, recipientName, subject, text);
             return;
@@ -48,6 +77,54 @@ public class MailDeliveryService {
         message.setSubject(subject);
         message.setText(text);
         smtpSender.send(message);
+    }
+
+    private boolean isGmailConfigured() {
+        return !senderEmail.isBlank() && !gmailClientId.isBlank()
+                && !gmailClientSecret.isBlank() && !gmailRefreshToken.isBlank();
+    }
+
+    private void sendWithGmailApi(String recipientEmail, String recipientName, String subject, String text) {
+        MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
+        form.add("client_id", gmailClientId);
+        form.add("client_secret", gmailClientSecret);
+        form.add("refresh_token", gmailRefreshToken);
+        form.add("grant_type", "refresh_token");
+        Map<?, ?> tokenResponse = googleOAuthClient.post()
+                .uri("/token")
+                .contentType(MediaType.APPLICATION_FORM_URLENCODED)
+                .body(form)
+                .retrieve()
+                .body(Map.class);
+        if (tokenResponse == null || tokenResponse.get("access_token") == null) {
+            throw new IllegalStateException("Google OAuth did not return an access token");
+        }
+
+        try {
+            MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
+            message.setFrom(new InternetAddress(senderEmail, "SafeHer", StandardCharsets.UTF_8.name()));
+            message.setRecipient(jakarta.mail.Message.RecipientType.TO,
+                    new InternetAddress(recipientEmail, recipientName, StandardCharsets.UTF_8.name()));
+            message.setSubject(subject, StandardCharsets.UTF_8.name());
+            message.setText(text, StandardCharsets.UTF_8.name());
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            message.writeTo(output);
+            String raw = Base64.getUrlEncoder().withoutPadding()
+                    .encodeToString(output.toByteArray());
+
+            gmailClient.post()
+                    .uri("/users/me/messages/send")
+                    .header("Authorization", "Bearer " + tokenResponse.get("access_token"))
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .body(Map.of("raw", raw))
+                    .retrieve()
+                    .toBodilessEntity();
+        } catch (Exception exception) {
+            if (exception instanceof RuntimeException runtimeException) {
+                throw runtimeException;
+            }
+            throw new IllegalStateException("Could not create the Gmail message", exception);
+        }
     }
 
     private void sendWithBrevo(String recipientEmail, String recipientName, String subject, String text) {
