@@ -342,7 +342,7 @@ export default function SignupPage() {
                 <div className="space-y-6">
                   <div className="bg-purple-50 border border-purple-200 rounded-lg p-4">
                     <p className="text-sm text-purple-900">
-                      <strong>Important:</strong> Add at least 2 emergency contacts. When you hold SOS, SafeHer tries to capture one camera photo and emails it with your SOS message and location. SMS alerts are not available yet.
+                      <strong>Important:</strong> Add at least 2 emergency contacts. When you hold SOS, SafeHer tries to capture 10 camera photos at 80 ms intervals and email them with your SOS message and location. SMS alerts are not available yet.
                     </p>
                   </div>
 

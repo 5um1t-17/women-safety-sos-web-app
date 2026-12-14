@@ -38,15 +38,20 @@ public class SosAlertController {
     public ResponseEntity<?> create(@Valid @RequestPart("alert") CreateAlertRequest request,
                                     @RequestPart(value = "images", required = false) List<MultipartFile> images) {
         List<MultipartFile> capturedImages = images == null ? List.of() : images;
-        if (capturedImages.size() > 2) {
-            return ResponseEntity.badRequest().body(Map.of("error", "An SOS alert can include at most 2 photos"));
+        if (capturedImages.size() > 10) {
+            return ResponseEntity.badRequest().body(Map.of("error", "An SOS alert can include at most 10 photos"));
         }
+        long totalImageBytes = 0;
         for (MultipartFile image : capturedImages) {
             String contentType = image.getContentType();
-            if (image.isEmpty() || image.getSize() > 4 * 1024 * 1024L || contentType == null
+            totalImageBytes += image.getSize();
+            if (image.isEmpty() || image.getSize() > 2 * 1024 * 1024L || contentType == null
                     || !List.of("image/jpeg", "image/png", "image/webp").contains(contentType)) {
-                return ResponseEntity.badRequest().body(Map.of("error", "SOS photos must be JPEG, PNG, or WebP files up to 4 MB"));
+                return ResponseEntity.badRequest().body(Map.of("error", "SOS photos must be JPEG, PNG, or WebP files up to 2 MB each"));
             }
+        }
+        if (totalImageBytes > 12 * 1024 * 1024L) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Combined SOS photo size cannot exceed 12 MB"));
         }
         User user = users.findById(request.userId()).orElse(null);
         if (user == null) return ResponseEntity.badRequest().body(Map.of("error", "Valid userId is required"));

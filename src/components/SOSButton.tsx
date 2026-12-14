@@ -27,10 +27,14 @@ interface EmailNotificationSummary {
   photoCount?: number;
 }
 
-async function captureSosPhoto(): Promise<File | null> {
-  if (!navigator.mediaDevices?.getUserMedia) return null;
+const SOS_PHOTO_COUNT = 10;
+const SOS_PHOTO_INTERVAL_MS = 80;
+
+async function captureSosPhotos(): Promise<File[]> {
+  if (!navigator.mediaDevices?.getUserMedia) return [];
 
   let stream: MediaStream | null = null;
+  const photos: File[] = [];
   try {
     stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
@@ -51,22 +55,39 @@ async function captureSosPhoto(): Promise<File | null> {
     });
     await video.play();
 
-    const scale = Math.min(1, 1280 / video.videoWidth);
+    const scale = Math.min(1, 1024 / video.videoWidth);
     const canvas = document.createElement("canvas");
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
-    const context = canvas.getContext("2d");
-    if (!context) return null;
-    context.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const captureStartedAt = performance.now();
+    const photoPromises: Promise<File | null>[] = [];
 
-    const photo = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", 0.78),
-    );
-    if (!photo) return null;
-    return new File([photo], `safeher-sos-${Date.now()}.jpg`, { type: "image/jpeg" });
+    for (let index = 0; index < SOS_PHOTO_COUNT; index += 1) {
+      const shotCanvas = document.createElement("canvas");
+      shotCanvas.width = canvas.width;
+      shotCanvas.height = canvas.height;
+      const context = shotCanvas.getContext("2d");
+      if (!context) continue;
+      context.drawImage(video, 0, 0, shotCanvas.width, shotCanvas.height);
+      const sequence = String(index + 1).padStart(2, "0");
+      photoPromises.push(new Promise<File | null>((resolve) => {
+        shotCanvas.toBlob((photo) => {
+          resolve(photo ? new File([photo], `safeher-sos-${Date.now()}-${sequence}.jpg`, {
+            type: "image/jpeg",
+          }) : null);
+        }, "image/jpeg", 0.62);
+      }));
+      if (index < SOS_PHOTO_COUNT - 1) {
+        const nextCaptureAt = captureStartedAt + (index + 1) * SOS_PHOTO_INTERVAL_MS;
+        const waitMs = Math.max(0, nextCaptureAt - performance.now());
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+      }
+    }
+    photos.push(...(await Promise.all(photoPromises)).filter((photo): photo is File => photo !== null));
+    return photos;
   } catch (error) {
     console.warn("SOS camera photo could not be captured:", error);
-    return null;
+    return photos;
   } finally {
     stream?.getTracks().forEach((track) => track.stop());
   }
@@ -115,8 +136,8 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
     }
 
     try {
-      // Take one camera photo after the user explicitly holds the SOS button.
-      const photo = await captureSosPhoto();
+      // Capture a short 10-photo burst after the user explicitly holds SOS.
+      const photos = await captureSosPhotos();
       const formData = new FormData();
       formData.append("alert", new Blob([JSON.stringify({
         userId,
@@ -124,7 +145,7 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
         longitude: location.lng,
         alertMessage: "Emergency SOS Alert - Immediate assistance needed!",
       })], { type: "application/json" }));
-      if (photo) formData.append("images", photo, photo.name);
+      photos.forEach((photo) => formData.append("images", photo, photo.name));
 
       const response = await fetch("/api/sos/alert", {
         method: "POST",
@@ -152,7 +173,7 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
         } else {
           toast.success("SOS alert and location saved.");
         }
-        if (!photo) toast.message("No camera photo was captured; the SOS alert was still sent.");
+        if (photos.length === 0) toast.message("No camera photo was captured; the SOS alert was still sent.");
       } else {
         throw new Error("Failed to send SOS alert");
       }
@@ -242,7 +263,7 @@ export default function SOSButton({ userId, location }: SOSButtonProps) {
                       ? ` Email provider rejected the alert for ${emailSummary.failed} contact(s). Check the backend logs and provider settings.`
                   : " No emergency contact emails were available to notify."}
                 {emailSummary?.photoCount
-                  ? ` ${emailSummary.photoCount} camera photo(s) were attached to the email.`
+                  ? ` ${emailSummary.photoCount} camera photo(s) were captured for this alert.`
                   : " No photo was attached to this alert."}
               </p>
               <div className="bg-green-50 border border-green-200 rounded-lg p-4 space-y-2">
